@@ -175,6 +175,11 @@
   .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
   .stat b { display: block; font-size: 1.4rem; line-height: 1.2; }
   .stat span { font-size: .75rem; color: var(--muted); }
+  .rem { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .rem:last-child { border-bottom: 0; }
+  .rem input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .rem span small { display: block; color: var(--muted); font-size: .78rem; }
+  .rem input[type=time] { font: inherit; font-size: .9rem; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--input); color: var(--text); }
   .detail h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
   .detail ul { margin: 0 0 8px; padding-left: 18px; font-size: .92rem; }
   .detail li { margin-bottom: 2px; }
@@ -252,6 +257,27 @@
     <section>
       <h3 id="detailTitle">Day</h3>
       <div class="card" id="detail"></div>
+    </section>
+    <section id="remindSection">
+      <h3>Reminders</h3>
+      <div class="card">
+        <p class="note" style="margin:0 0 10px">Adds weekly repeating events with alerts to your phone's calendar, so you get a notification on workout days.</p>
+        <div id="remindDays"></div>
+        <div class="row" style="align-items:center">
+          <label class="note" style="margin:0" for="remindAlert">Alert</label>
+          <select id="remindAlert" style="font:inherit;font-size:.9rem;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--text)">
+            <option value="0">At start time</option>
+            <option value="15">15 min before</option>
+            <option value="30" selected>30 min before</option>
+            <option value="60">1 hour before</option>
+            <option value="120">2 hours before</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn small" id="remindBtn">Add to calendar</button>
+        </div>
+        <p class="note" style="margin:10px 0 0">On iPhone, tap <strong>Add All</strong> when Calendar opens. If nothing happens from the Home Screen app, open the site in Safari and tap the button there. To change times later, delete the old events and add them again.</p>
+      </div>
     </section>
     <section id="syncSection">
       <h3>Sync across devices</h3>
@@ -853,6 +879,107 @@ document.getElementById("importFile").onchange = e => {
   r.readAsText(f);
 };
 
+// ================= Reminders (.ics calendar file) =================
+const REMIND_KEY = "workoutRemind.v1";
+const REMIND_DEFAULTS = {
+  1: { on: false, time: "18:00" }, 2: { on: false, time: "18:00" },
+  3: { on: true, time: "17:30" }, 4: { on: true, time: "17:30" }, 6: { on: true, time: "10:00" },
+};
+const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const FULL_DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function loadRemind() {
+  try { const r = JSON.parse(localStorage.getItem(REMIND_KEY)); if (r && r.days) return r; } catch (e) {}
+  return { days: JSON.parse(JSON.stringify(REMIND_DEFAULTS)), alert: "30" };
+}
+let remind = loadRemind();
+function saveRemind() { try { localStorage.setItem(REMIND_KEY, JSON.stringify(remind)); } catch (e) {} }
+
+function renderRemind() {
+  const el = document.getElementById("remindDays");
+  el.innerHTML = Object.keys(REMIND_DEFAULTS).map(d => {
+    const r = remind.days[d] || REMIND_DEFAULTS[d];
+    return '<label class="rem"><input type="checkbox" data-d="' + d + '"' + (r.on ? " checked" : "") + ">" +
+      "<span>" + FULL_DAY[d] + "<small>" + esc(PLAN[d].title) + "</small></span>" +
+      '<input type="time" data-d="' + d + '" value="' + esc(r.time) + '" aria-label="' + FULL_DAY[d] + ' time"></label>';
+  }).join("");
+  el.querySelectorAll("input").forEach(inp => {
+    inp.onchange = () => {
+      const d = inp.dataset.d;
+      remind.days[d] = remind.days[d] || Object.assign({}, REMIND_DEFAULTS[d]);
+      if (inp.type === "checkbox") remind.days[d].on = inp.checked;
+      else if (inp.value) remind.days[d].time = inp.value;
+      saveRemind();
+    };
+  });
+  const sel = document.getElementById("remindAlert");
+  sel.value = remind.alert || "30";
+  sel.onchange = () => { remind.alert = sel.value; saveRemind(); };
+}
+
+// iCalendar text helpers: escape special chars, keep ASCII, fold long lines at 73 chars.
+const icsText = s => String(s).replace(/[^\x20-\x7E]/g, "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,");
+function icsFold(line) {
+  let out = line.slice(0, 73);
+  for (let i = 73; i < line.length; i += 72) out += "\r\n " + line.slice(i, i + 72);
+  return out;
+}
+const icsStamp = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + "Z";
+const icsLocal = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
+
+function workoutSummary(dayIdx) {
+  const p = PLAN[dayIdx];
+  const parts = p.sections.filter(s => s.title !== "Warm-up").map(s =>
+    s.items === "CORE" ? "Core circuit (3 rounds)" : s.items.map(id => EX[id].name).join(", "));
+  return p.sub + " " + parts.join(". ") + ".";
+}
+
+function buildICS() {
+  const now = new Date();
+  const appUrl = /^https?:/.test(location.protocol) ? location.origin + location.pathname : "";
+  const alertMin = +remind.alert || 0;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//workout-tracker//reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  let count = 0;
+  for (const d of Object.keys(REMIND_DEFAULTS).map(Number)) {
+    const r = remind.days[d];
+    if (!r || !r.on) continue;
+    const [hh, mm] = (r.time || "17:30").split(":").map(Number);
+    // First occurrence: the next time this weekday/time comes around.
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm);
+    start.setDate(start.getDate() + ((d - start.getDay() + 7) % 7));
+    if (start < now) start.setDate(start.getDate() + 7);
+    const mins = PLAN[d].id === "hockey" ? 90 : 45;
+    const end = new Date(start.getTime() + mins * 60000);
+    const title = PLAN[d].id === "hockey" ? "Hockey" : PLAN[d].title;
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:workout-" + BYDAY[d].toLowerCase() + "@workout-tracker",
+      "DTSTAMP:" + icsStamp(now),
+      "DTSTART:" + icsLocal(start),
+      "DTEND:" + icsLocal(end),
+      "RRULE:FREQ=WEEKLY;BYDAY=" + BYDAY[d],
+      icsFold("SUMMARY:" + icsText(title)),
+      icsFold("DESCRIPTION:" + icsText(workoutSummary(d) + (appUrl ? " Open the app: " + appUrl : ""))),
+      ...(appUrl ? [icsFold("URL:" + appUrl)] : []),
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      icsFold("DESCRIPTION:" + icsText("Time for " + title)),
+      "TRIGGER:" + (alertMin ? "-PT" + alertMin + "M" : "PT0M"),
+      "END:VALARM",
+      "END:VEVENT"
+    );
+    count++;
+  }
+  lines.push("END:VCALENDAR");
+  return { text: lines.join("\r\n") + "\r\n", count };
+}
+
+document.getElementById("remindBtn").onclick = () => {
+  const { text, count } = buildICS();
+  if (!count) { alert("Pick at least one day first."); return; }
+  download("workout-reminders.ics", text, "text/calendar");
+};
+
 // ================= Tabs =================
 function setView(v) {
   view = v;
@@ -987,6 +1114,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("online", () => syncNow());
 
 setSyncStatus(syncStatus);
+renderRemind();
 renderWorkout();
 syncNow();
 </script>
