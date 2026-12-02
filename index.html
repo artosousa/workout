@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1216">
+<title>Workout Tracker</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #15181d;
+    --muted: #5d6673;
+    --line: #e2e5ea;
+    --accent: #1f6feb;
+    --accent-soft: #e6efff;
+    --done: #1a7f37;
+    --done-soft: #e7f5ea;
+    --tag: #eef0f3;
+    --input: #f8f9fb;
+    --danger: #cf222e;
+    --c-gymA: #1f6feb;
+    --c-gymB: #8250df;
+    --c-gymC: #0e8a7e;
+    --c-hockey: #d4600b;
+    --c-skate: #2f9e44;
+    --c-rest: #8a929c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216;
+      --card: #171b21;
+      --text: #e8ebef;
+      --muted: #9aa3ae;
+      --line: #2a3038;
+      --accent: #5b9dff;
+      --accent-soft: #1a2638;
+      --done: #4cc06a;
+      --done-soft: #16271b;
+      --tag: #222831;
+      --input: #11151a;
+      --danger: #ff6b6b;
+      --c-gymA: #5b9dff;
+      --c-gymB: #b08cff;
+      --c-gymC: #35c2b3;
+      --c-hockey: #ff9442;
+      --c-skate: #5fd07a;
+      --c-rest: #8a929c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 60px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  header h1 { font-size: 1.5rem; margin: 8px 0 0; }
+  header p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+  .tabs { display: flex; gap: 4px; background: var(--tag); border-radius: 10px; padding: 3px; margin: 14px 0 4px; }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; color: var(--muted);
+    padding: 8px; border-radius: 8px; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer;
+  }
+  .tabs button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 14px 0; }
+  .days button {
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 10px; padding: 7px 0; font: inherit; font-size: .82rem; cursor: pointer; position: relative;
+  }
+  .days button small { display: block; color: var(--muted); font-size: .64rem; }
+  .days button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .days button.active small { color: #fff; opacity: .85; }
+  .days button.today::after {
+    content: ""; position: absolute; top: 5px; right: 5px;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--done);
+  }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .hero h2 { margin: 0 0 2px; font-size: 1.3rem; }
+  .hero p { margin: 0; color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .tag { background: var(--tag); border-radius: 999px; padding: 2px 10px; font-size: .8rem; color: var(--muted); }
+  .progress { height: 6px; background: var(--tag); border-radius: 999px; margin-top: 12px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--done); width: 0; transition: width .2s; }
+  .logdate { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .88rem; color: var(--muted); flex-wrap: wrap; }
+  .logdate input { font: inherit; font-size: .88rem; }
+
+  .sync-badge {
+    border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .78rem; cursor: pointer; white-space: nowrap;
+  }
+  .sync-badge.ok { color: var(--done); border-color: var(--done); }
+  .sync-badge.error { color: var(--danger); border-color: var(--danger); }
+  input[type=date], input[type=number], input[type=password], input[type=text], textarea {
+    background: var(--input); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; font: inherit;
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  section h3 {
+    font-size: .78rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 22px 0 8px;
+  }
+  .note { color: var(--muted); font-size: .88rem; margin: -4px 0 10px; }
+
+  .ex { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+  .ex.done { border-color: var(--done); }
+  .ex.done .ex-head { background: var(--done-soft); }
+  .ex-head { display: flex; align-items: center; gap: 12px; padding: 12px; }
+  .ex-head input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--done); cursor: pointer; margin: 0; }
+  .ex-title { flex: 1; min-width: 0; }
+  .ex-title strong { display: block; line-height: 1.3; }
+  .ex-title span { color: var(--muted); font-size: .88rem; }
+  .btn-soft {
+    border: 0; background: var(--accent-soft); color: var(--accent);
+    border-radius: 8px; padding: 6px 10px; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; flex: none;
+    text-decoration: none; display: inline-block;
+  }
+  .ex-body { display: none; padding: 4px 12px 12px; font-size: .92rem; border-top: 1px solid var(--line); }
+  .ex.open .ex-body { display: block; }
+  .ex-body ol { margin: 8px 0; padding-left: 20px; }
+  .ex-body li { margin-bottom: 3px; }
+  .why { color: var(--muted); margin: 8px 0 0; }
+  .tip { border-left: 3px solid var(--accent); padding-left: 8px; margin: 8px 0; }
+
+  .track { padding: 0 12px 12px; }
+  .last { font-size: .8rem; color: var(--muted); margin: 0 0 6px; }
+  .set { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .set label { font-size: .8rem; color: var(--muted); }
+  .set .field { position: relative; }
+  .set input { width: 100%; padding-right: 38px; }
+  .set .unit { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: .75rem; color: var(--muted); pointer-events: none; }
+  .addset { border: 0; background: none; color: var(--accent); font: inherit; font-size: .82rem; padding: 2px 0; cursor: pointer; }
+
+  textarea { width: 100%; min-height: 80px; resize: vertical; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .btn {
+    border: 0; background: var(--accent); color: #fff; border-radius: 10px;
+    padding: 11px 16px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+  .btn.done { background: var(--done); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--line); font-weight: 500; }
+  .btn.small { padding: 7px 12px; font-size: .85rem; }
+
+  /* Calendar */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
+  .cal-head h2 { margin: 0; font-size: 1.15rem; }
+  .cal-head button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; width: 38px; height: 34px; font-size: 1.1rem; cursor: pointer; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal .dow { text-align: center; font-size: .72rem; color: var(--muted); padding-bottom: 2px; }
+  .cal button {
+    aspect-ratio: 1 / 1.05; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 9px; font: inherit; font-size: .85rem; cursor: pointer; padding: 4px 0 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
+  }
+  .cal button.out { visibility: hidden; }
+  .cal button.today { border-color: var(--accent); border-width: 2px; }
+  .cal button.sel { background: var(--accent-soft); }
+  .dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; padding: 0 2px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; font-size: .78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 1.4rem; line-height: 1.2; }
+  .stat span { font-size: .75rem; color: var(--muted); }
+  .detail h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .detail ul { margin: 0 0 8px; padding-left: 18px; font-size: .92rem; }
+  .detail li { margin-bottom: 2px; }
+  .detail .notes { white-space: pre-wrap; background: var(--tag); border-radius: 8px; padding: 8px 10px; font-size: .9rem; margin: 6px 0; }
+  .detail + .detail { margin-top: 10px; }
+  .empty { color: var(--muted); font-size: .92rem; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Workout</h1>
+      <p id="dateLine"></p>
+    </div>
+    <button class="sync-badge" id="syncBadge">Sync off</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button id="tabWorkout" class="active" role="tab">Workout</button>
+    <button id="tabCal" role="tab">Calendar</button>
+  </div>
+
+  <!-- WORKOUT VIEW -->
+  <div id="viewWorkout">
+    <nav class="days" id="days" aria-label="Pick a day"></nav>
+
+    <div class="card hero">
+      <h2 id="dayTitle"></h2>
+      <p id="daySub"></p>
+      <div class="meta" id="dayMeta"></div>
+      <div class="logdate">
+        <span>Logging to</span>
+        <input type="date" id="logDate">
+      </div>
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    </div>
+
+    <main id="content"></main>
+
+    <section>
+      <h3>Notes</h3>
+      <textarea id="notes" placeholder="How did it feel? Energy, soreness, anything to change next time…"></textarea>
+      <div class="row">
+        <button class="btn" id="finish">Finish workout</button>
+        <button class="btn ghost small" id="clearDay">Clear this log</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Every week</h3>
+      <div class="card">
+        <ul style="margin:0;padding-left:18px">
+          <li><strong>Protein:</strong> about 0.7–1 g per pound of body weight daily.</li>
+          <li><strong>Calories:</strong> about 300–500 below maintenance.</li>
+          <li><strong>Sleep:</strong> 7–9 hours.</li>
+          <li><strong>Progress:</strong> hit the top of the rep range on every set, then add weight next time. "Last time" shows what you did.</li>
+          <li><strong>Short on time?</strong> Skip Wednesday. Thursday and Saturday are the must-dos.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- CALENDAR VIEW -->
+  <div id="viewCal" class="hidden">
+    <div class="cal-head">
+      <button id="prevMonth" aria-label="Previous month">‹</button>
+      <h2 id="monthName"></h2>
+      <button id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend" id="legend"></div>
+    <div class="stats" id="stats"></div>
+    <section>
+      <h3 id="detailTitle">Day</h3>
+      <div class="card" id="detail"></div>
+    </section>
+    <section id="syncSection">
+      <h3>Sync across devices</h3>
+      <div class="card" id="syncBox"></div>
+    </section>
+    <section>
+      <h3>Backup</h3>
+      <div class="card">
+        <p class="note" style="margin:0 0 8px">Your log is saved on this device in this browser. Export a backup now and then so you don't lose it.</p>
+        <div class="row" style="margin-top:0">
+          <button class="btn small" id="exportBtn">Export backup</button>
+          <button class="btn ghost small" id="importBtn">Import backup</button>
+          <button class="btn ghost small" id="csvBtn">Export CSV</button>
+          <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// ================= Exercise library =================
+// sets: number of sets to track (0/absent = checkbox only). unit: what the reps field means.
+const EX = {
+  // Warm-up & mobility
+  cardio: { name: "Bike or jump rope", dose: "2 min easy",
+    steps: ["Easy pace. Just get warm and breathing a little harder."] },
+  legSwings: { name: "Leg swings", dose: "10 each way, per leg",
+    steps: ["Hold a wall. Swing one leg forward and back, then side to side.", "Stay relaxed and let the range build each rep."] },
+  hipCircles: { name: "Hip circles", dose: "10 per side",
+    steps: ["Standing, lift a knee and draw a big circle out to the side.", "Reverse direction."] },
+  lungeTwist: { name: "Walking lunge with twist", dose: "6 per side",
+    steps: ["Step into a lunge.", "Rotate your chest toward the front leg.", "Stand up and step into the next one."] },
+  ankleRolls: { name: "Ankle rolls", dose: "10 circles each way",
+    steps: ["Lift a foot and draw slow circles with your toes."] },
+  kneeToWall: { name: "Knee-to-wall ankle stretch", dose: "10 per side", search: "knee to wall ankle mobility",
+    steps: ["Stand facing a wall with one foot a few inches back.", "Push your knee forward to touch the wall. Your heel stays down.", "Move the foot back as it gets easier."],
+    why: "Ankle range matters for deep skating strides and for absorbing landings on a board." },
+  ninetyNinety: { name: "90/90 hip switches", dose: "8 per side",
+    steps: ["Sit with both knees bent at 90°, one leg in front and one to the side.", "Keep your chest tall and rotate both knees to the other side.", "Go slowly. Use your hands for support if needed."] },
+  squatHold: { name: "Deep squat hold", dose: "60 sec",
+    steps: ["Squat as low as you can with your heels down.", "Hold a post or doorframe if needed. Push your knees out with your elbows."] },
+  couch: { name: "Couch stretch", dose: "45 sec per side",
+    steps: ["Kneel with your back foot up against a wall or couch.", "Step the other foot forward into a lunge.", "Squeeze your glute and stay tall. You'll feel it in the front of your hip."],
+    why: "Skating keeps your hip flexors short and tight, and this opens them back up." },
+
+  // Gym A
+  boxJump: { name: "Box jumps", dose: "3 × 5", sets: 3, unit: "reps", weightless: true,
+    steps: ["Stand about a foot from a box.", "Swing your arms back, then jump and land softly with both feet.", "Land in a quarter squat with your knees over your toes.", "Step down. Don't jump down."],
+    tip: "Use a box you can land on easily. Track box height in the weight field (inches) if you like." },
+  trapBar: { name: "Trap bar deadlift (or goblet squat)", dose: "3 × 6–8", sets: 3, unit: "reps",
+    steps: ["Stand in the middle of the bar, push your hips back and grip the handles.", "Chest up, brace your stomach.", "Push the floor away and stand tall.", "Lower with control."],
+    tip: "Keep your lower back flat. If it rounds, the weight is too heavy." },
+  dbBench: { name: "Dumbbell bench press (or push-ups)", dose: "3 × 8–12", sets: 3, unit: "reps",
+    steps: ["Lie on a bench with the dumbbells over your chest.", "Lower them to chest level with your elbows at about 45°.", "Press back up."] },
+  bulgarian: { name: "Bulgarian split squat", dose: "3 × 8 per leg", sets: 3, unit: "reps",
+    steps: ["Put your rear foot on a bench and your front foot about 2 feet forward.", "Lower your back knee toward the floor.", "Drive up through your front heel."],
+    tip: "Works one leg at a time, like a skating stride and pushing on a board." },
+  dbRow: { name: "One-arm dumbbell row", dose: "3 × 10 per side", sets: 3, unit: "reps",
+    steps: ["Put one hand and knee on a bench. Keep your back flat.", "Pull the dumbbell to your hip.", "Lower slowly."] },
+
+  // Gym B
+  bounds: { name: "Lateral bounds (skater jumps)", dose: "3 × 5 per side", sets: 3, unit: "reps", weightless: true, search: "skater jumps lateral bounds",
+    steps: ["Stand on one leg.", "Push off sideways and land on the other leg.", "Stick the landing for 2 seconds, then go back."],
+    tip: "This is the skating stride. Go for distance and a quiet, stable landing." },
+  rdl: { name: "Romanian deadlift", dose: "3 × 8", sets: 3, unit: "reps",
+    steps: ["Hold dumbbells or a bar, knees slightly bent.", "Push your hips back and slide the weight down your thighs until you feel a hamstring stretch.", "Squeeze your glutes to stand up."] },
+  stepUp: { name: "Step-ups or lateral step-ups", dose: "3 × 8 per leg", sets: 3, unit: "reps",
+    steps: ["Use a box about knee height and put your whole foot on it.", "Drive through that heel to stand up.", "Don't push off with the back foot."] },
+  pullup: { name: "Pull-ups or lat pulldown", dose: "3 × 6–10", sets: 3, unit: "reps",
+    steps: ["Grip slightly wider than shoulders.", "Pull your chest toward the bar, leading with your elbows.", "Lower all the way down with control."],
+    tip: "For pull-ups, use the weight field for added weight or assistance (e.g. -40)." },
+  ohp: { name: "Dumbbell overhead press", dose: "3 × 8–10", sets: 3, unit: "reps",
+    steps: ["Stand, dumbbells at shoulders, brace your stomach.", "Press straight overhead.", "Keep your ribs down and don't lean back."] },
+  copenhagen: { name: "Copenhagen plank", dose: "3 × 15–20 sec per side", sets: 3, unit: "sec", weightless: true,
+    steps: ["Get into a side plank with your top leg resting on a bench.", "Lift your hips so your body is a straight line.", "Easier version: put your knee on the bench instead of your foot."],
+    why: "Strengthens the groin, which is one of the most common hockey injuries." },
+  balance: { name: "Single-leg balance", dose: "2 × 30 sec per leg", sets: 2, unit: "sec", weightless: true, search: "single leg balance exercise",
+    steps: ["Stand on one leg with a slight knee bend.", "Make it harder by closing your eyes or standing on a pillow or BOSU."],
+    why: "Directly improves board control." },
+
+  // Gym C upper
+  pullup3x8: { name: "Pull-ups or lat pulldown", dose: "3 × 8", sets: 3, unit: "reps",
+    steps: ["Grip slightly wider than shoulders.", "Pull your chest toward the bar, leading with your elbows.", "Lower all the way down with control."] },
+  incline: { name: "Incline dumbbell press", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Set the bench to about 30°.", "Lower the dumbbells to your upper chest.", "Press up and slightly in."] },
+  cableRow: { name: "Seated cable row", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Sit tall with your knees slightly bent.", "Pull the handle to your stomach and squeeze your shoulder blades together.", "Let it go forward slowly without rounding your back."] },
+  facePull: { name: "Face pulls", dose: "2 × 15", sets: 2, unit: "reps",
+    steps: ["Set a rope attachment at face height.", "Pull toward your forehead with your elbows high.", "Squeeze your shoulder blades together."],
+    why: "Balances out the hunched posture that comes from skating and stickhandling." },
+
+  // ---- Core: the most effective picks (3 rounds each) ----
+  pallof: { name: "Pallof press", dose: "10 per side", sets: 3, unit: "reps",
+    steps: ["Set a cable or band at chest height and stand sideways to it.", "Hold the handle at your chest with both hands.", "Press it straight out, hold 2 seconds, bring it back.", "Don't let it twist you toward the cable."],
+    why: "Trains your core to resist twisting, which keeps you stable in board battles and on landings." },
+  woodchop: { name: "Cable woodchop (high to low)", dose: "8 per side", sets: 3, unit: "reps", search: "cable woodchop high to low",
+    steps: ["Set the cable high and stand sideways to it.", "With straight arms, pull the handle diagonally down across your body to the opposite hip.", "Pivot your back foot and turn through your hips, not just your arms.", "Return slowly."],
+    why: "The same rotation pattern as a shot. Builds power through your hips and core." },
+  deadBug: { name: "Dead bug", dose: "10 total", sets: 3, unit: "reps", weightless: true,
+    steps: ["Lie on your back, arms straight up, knees bent at 90° over your hips.", "Press your lower back flat into the floor.", "Slowly lower the opposite arm and leg toward the floor.", "Return and switch sides. Your back stays flat the whole time."],
+    why: "Teaches you to brace your core while your arms and legs move." },
+  rollout: { name: "Ab wheel rollout", dose: "8", sets: 3, unit: "reps", weightless: true,
+    steps: ["Kneel and hold the wheel under your shoulders.", "Brace your stomach and roll forward as far as you can without your lower back sagging.", "Pull back to the start using your abs."],
+    tip: "Start with a short range and go farther each week. A barbell with plates works too." },
+  sidePlank: { name: "Side plank", dose: "30 sec per side", sets: 3, unit: "sec", weightless: true,
+    steps: ["Lie on your side with your elbow under your shoulder.", "Lift your hips so your body is a straight line from head to feet.", "Don't let your hips sag or rotate."] },
+  suitcase: { name: "Suitcase carry", dose: "30 m per side", sets: 3, unit: "m",
+    steps: ["Hold one heavy dumbbell or kettlebell at your side.", "Walk tall without leaning toward the weight.", "Switch hands and walk back."],
+    why: "Builds side-to-side core stability for balance when you're off center on a board." },
+  birdDog: { name: "Bird dog with 3-sec hold", dose: "6 per side", sets: 3, unit: "reps", weightless: true,
+    steps: ["Start on hands and knees.", "Reach one arm forward and the opposite leg back until both are straight.", "Hold 3 seconds without letting your hips tilt.", "Return and switch."] },
+  mbThrow: { name: "Med ball rotational throw", dose: "6 per side", sets: 3, unit: "reps", search: "medicine ball rotational throw wall",
+    steps: ["Stand sideways to a wall about 3 feet away, holding a medicine ball at your hip.", "Load your back hip, then turn and throw the ball into the wall as hard as you can.", "Catch it and reset."],
+    why: "Explosive rotation, the closest gym move to a slapshot." },
+
+  // Hockey / skate sessions (logged as a single item)
+  hockeyGame: { name: "Hockey", dose: "Game or practice", sets: 1, unit: "min", weightless: true,
+    steps: ["Log how long you played in the minutes field."] },
+  skateSession: { name: "Skate session", dose: "Optional", sets: 1, unit: "min", weightless: true,
+    steps: ["Log how long you skated in the minutes field."] },
+};
+
+// Two core circuits, alternated each week
+const CORE = {
+  1: ["pallof", "deadBug", "sidePlank", "suitcase"],
+  2: ["woodchop", "rollout", "birdDog", "mbThrow"],
+};
+
+const WARMUP = ["cardio", "legSwings", "hipCircles", "lungeTwist", "ankleRolls"];
+const MOBILITY = ["kneeToWall", "ninetyNinety", "squatHold", "couch"];
+
+// ================= Weekly schedule (0 = Sunday) =================
+const WORKOUTS = {
+  rest:   { name: "Rest + mobility", color: "--c-rest" },
+  hockey: { name: "Hockey", color: "--c-hockey" },
+  gymC:   { name: "Gym C: upper + core", color: "--c-gymC" },
+  gymA:   { name: "Gym A: strength + power", color: "--c-gymA" },
+  skate:  { name: "Skate + mobility", color: "--c-skate" },
+  gymB:   { name: "Gym B: single-leg + balance", color: "--c-gymB" },
+};
+
+const PLAN = {
+  0: { id: "rest", short: "Rest", title: "Rest or easy skate", sub: "Recover so your legs are fresh for hockey tomorrow.", time: "Optional · 10 min",
+       sections: [{ title: "Mobility (optional)", items: MOBILITY }] },
+  1: { id: "hockey", short: "Hockey", title: "Hockey night", sub: "Do the warm-up before you get on the ice.", time: "Warm-up · 5 min",
+       sections: [{ title: "Pre-hockey warm-up", items: ["legSwings", "hipCircles", "lungeTwist"] }, { title: "Game", items: ["hockeyGame"] }],
+       note: "After the game: drink water and have a protein-rich meal." },
+  2: { id: "hockey", short: "Hockey", title: "Hockey night", sub: "Second night in a row. Warm up well.", time: "Warm-up · 5 min",
+       sections: [{ title: "Pre-hockey warm-up", items: ["legSwings", "hipCircles", "lungeTwist"] }, { title: "Game", items: ["hockeyGame"] }],
+       note: "After the game: drink water and have a protein-rich meal." },
+  3: { id: "gymC", short: "Gym C", title: "Gym C: upper body + core", sub: "No legs today. They're recovering from hockey. Optional on busy weeks.", time: "35–40 min",
+       sections: [
+         { title: "Warm-up", items: WARMUP },
+         { title: "Upper body", items: ["pullup3x8", "incline", "cableRow", "facePull"], note: "Superset pull-ups with incline press, and cable rows with face pulls, to save time." },
+         { title: "Core", items: "CORE" },
+       ] },
+  4: { id: "gymA", short: "Gym A", title: "Gym A: strength + power", sub: "Your hardest leg day of the week.", time: "40–45 min",
+       sections: [
+         { title: "Warm-up", items: WARMUP },
+         { title: "Power", items: ["boxJump"] },
+         { title: "Strength", items: ["trapBar", "dbBench", "bulgarian", "dbRow", "pallof"], note: "Superset split squats with rows, and bench with Pallof press. Rest 60–90 sec between pairs." },
+       ] },
+  5: { id: "skate", short: "Skate", title: "Skate or rest", sub: "Go skate if you feel good. Otherwise, rest.", time: "Optional · 10 min",
+       sections: [{ title: "Skate", items: ["skateSession"] }, { title: "Mobility", items: MOBILITY }] },
+  6: { id: "gymB", short: "Gym B", title: "Gym B: single-leg + balance", sub: "Builds your stride and your balance on the board.", time: "40–45 min",
+       sections: [
+         { title: "Warm-up", items: WARMUP },
+         { title: "Power", items: ["bounds"] },
+         { title: "Strength", items: ["rdl", "stepUp", "pullup", "ohp", "copenhagen", "balance"] },
+       ] },
+};
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// ================= Storage =================
+// db.logs["YYYY-MM-DD"][workoutId] = { items: { exId: { done, sets: [{w, r}] } }, notes, finished }
+const DB_KEY = "workoutLog.v1";
+function loadDB() {
+  try { const d = JSON.parse(localStorage.getItem(DB_KEY)); if (d && d.logs) return d; } catch (e) {}
+  return { logs: {} };
+}
+let db = loadDB();
+function saveDB() { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {} }
+
+// Each entry carries `updated` (ms) so sync can keep the newest version.
+// Deleted entries become { deleted: true, updated } so the delete syncs too.
+function getLog(date, wid, create) {
+  let day = db.logs[date];
+  if (!day) { if (!create) return null; day = db.logs[date] = {}; }
+  let w = day[wid];
+  if (!w || w.deleted) { if (!create) return null; w = day[wid] = { items: {}, notes: "", finished: null, updated: Date.now() }; }
+  return w;
+}
+// Call after any change to an entry.
+function commit(date, wid) {
+  const day = db.logs[date];
+  const w = day && day[wid];
+  if (w) day[wid] = hasContent(w) ? Object.assign(w, { updated: Date.now() }) : { deleted: true, updated: Date.now() };
+  saveDB(); scheduleSync();
+}
+function wipe(date, wid) {
+  if (!db.logs[date]) return;
+  db.logs[date][wid] = { deleted: true, updated: Date.now() };
+  saveDB(); scheduleSync();
+}
+function mergeLogs(a, b) {
+  const out = {};
+  for (const src of [a, b]) {
+    if (!src || typeof src !== "object") continue;
+    for (const [date, day] of Object.entries(src)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !day || typeof day !== "object") continue;
+      out[date] = out[date] || {};
+      for (const [wid, e] of Object.entries(day)) {
+        if (!e || typeof e !== "object") continue;
+        const cur = out[date][wid];
+        if (!cur || (Number(e.updated) || 0) > (Number(cur.updated) || 0)) out[date][wid] = e;
+      }
+    }
+  }
+  return out;
+}
+function hasContent(w) {
+  if (!w || w.deleted) return false;
+  if (w.finished || (w.notes && w.notes.trim())) return true;
+  return Object.values(w.items || {}).some(it => it.done || (it.sets || []).some(s => s.w !== "" && s.w != null || s.r !== "" && s.r != null));
+}
+
+// ================= Helpers =================
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parseYmd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtShort = s => parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 86400000 + 1) / 7);
+}
+function demoUrl(ex) {
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent((ex.search || ex.name) + " exercise form");
+}
+function fmtSets(id, sets) {
+  const ex = EX[id] || {};
+  const u = ex.unit && ex.unit !== "reps" ? " " + ex.unit : "";
+  return (sets || []).filter(s => s.w !== "" && s.w != null || s.r !== "" && s.r != null)
+    .map(s => (s.w !== "" && s.w != null ? s.w + (ex.weightless ? "" : " lb") + " × " : "") + (s.r !== "" && s.r != null ? s.r + u : "—"))
+    .join(", ");
+}
+function lastTime(id, before) {
+  const dates = Object.keys(db.logs).filter(d => d < before).sort().reverse();
+  for (const d of dates) {
+    for (const w of Object.values(db.logs[d])) {
+      const it = w.items && w.items[id];
+      if (it && (it.sets || []).some(s => s.w || s.r)) return { date: d, sets: it.sets };
+    }
+  }
+  return null;
+}
+
+// ================= State =================
+const todayStr = ymd(new Date());
+let view = "workout";
+let selectedDay = new Date().getDay();
+let logDate = todayStr;
+let calMonth = new Date(); calMonth.setDate(1);
+let calSel = todayStr;
+
+document.getElementById("dateLine").textContent =
+  new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+// ================= Workout view =================
+function renderDays() {
+  const nav = document.getElementById("days");
+  nav.innerHTML = "";
+  const todayIdx = new Date().getDay();
+  for (let i = 0; i < 7; i++) {
+    const b = document.createElement("button");
+    b.innerHTML = DAY_NAMES[i] + "<small>" + PLAN[i].short + "</small>";
+    if (i === selectedDay) b.classList.add("active");
+    if (i === todayIdx) b.classList.add("today");
+    b.setAttribute("aria-pressed", i === selectedDay);
+    b.onclick = () => { selectedDay = i; renderWorkout(); };
+    nav.appendChild(b);
+  }
+}
+
+function renderWorkout() {
+  renderDays();
+  const plan = PLAN[selectedDay];
+  const wid = plan.id;
+  const coreNum = isoWeek(parseYmd(logDate)) % 2 === 0 ? 2 : 1;
+  const isToday = selectedDay === new Date().getDay();
+
+  document.getElementById("dayTitle").textContent = (isToday ? "Today: " : DAY_NAMES[selectedDay] + ": ") + plan.title;
+  document.getElementById("daySub").textContent = plan.sub;
+  document.getElementById("dayMeta").innerHTML =
+    '<span class="tag">⏱ ' + esc(plan.time) + "</span>" +
+    (plan.sections.some(s => s.items === "CORE") ? '<span class="tag">Core circuit ' + coreNum + "</span>" : "");
+  const ld = document.getElementById("logDate");
+  ld.value = logDate;
+  ld.max = todayStr;
+
+  const main = document.getElementById("content");
+  main.innerHTML = "";
+  const existing = getLog(logDate, wid, false);
+  let total = 0;
+
+  const updateBar = () => {
+    const n = main.querySelectorAll(".ex.done").length;
+    document.getElementById("bar").style.width = (total ? (n / total) * 100 : 0) + "%";
+  };
+
+  plan.sections.forEach(sec => {
+    const isCore = sec.items === "CORE";
+    const items = isCore ? CORE[coreNum] : sec.items;
+    const s = document.createElement("section");
+    let html = "<h3>" + (isCore ? "Core circuit " + coreNum + ": 3 rounds" : esc(sec.title)) + "</h3>";
+    if (isCore) html += '<p class="note">Do all 4 back to back, rest 30–45 sec, repeat. Each set below is one round. Switches to circuit ' + (coreNum === 1 ? 2 : 1) + " next week.</p>";
+    if (sec.note) html += '<p class="note">' + esc(sec.note) + "</p>";
+    s.innerHTML = html;
+    items.forEach(id => { total++; s.appendChild(exCard(id, wid, existing, updateBar)); });
+    main.appendChild(s);
+  });
+
+  if (plan.note) {
+    const n = document.createElement("section");
+    n.innerHTML = '<h3>Recovery</h3><div class="card">' + esc(plan.note) + "</div>";
+    main.appendChild(n);
+  }
+
+  const notes = document.getElementById("notes");
+  notes.value = existing ? existing.notes || "" : "";
+  notes.oninput = () => { getLog(logDate, wid, true).notes = notes.value; commit(logDate, wid); };
+
+  const fin = document.getElementById("finish");
+  const setFinBtn = () => {
+    const w = getLog(logDate, wid, false);
+    if (w && w.finished) {
+      fin.textContent = "✓ Finished " + new Date(w.finished).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      fin.classList.add("done");
+    } else { fin.textContent = "Finish workout"; fin.classList.remove("done"); }
+  };
+  fin.onclick = () => {
+    const w = getLog(logDate, wid, true);
+    w.finished = w.finished ? null : Date.now();
+    commit(logDate, wid); setFinBtn();
+  };
+  setFinBtn();
+
+  document.getElementById("clearDay").onclick = () => {
+    if (!getLog(logDate, wid, false)) return;
+    if (!confirm("Clear everything logged for " + WORKOUTS[wid].name + " on " + fmtShort(logDate) + "?")) return;
+    wipe(logDate, wid); renderWorkout();
+  };
+
+  updateBar();
+}
+
+function exCard(id, wid, existing, updateBar) {
+  const ex = EX[id];
+  const it = existing && existing.items[id];
+  const tracked = ex.sets > 0;
+  const card = document.createElement("div");
+  card.className = "ex" + (it && it.done ? " done" : "");
+
+  let html =
+    '<div class="ex-head">' +
+      '<input type="checkbox" aria-label="Mark ' + esc(ex.name) + ' done"' + (it && it.done ? " checked" : "") + ">" +
+      '<div class="ex-title"><strong>' + esc(ex.name) + "</strong><span>" + esc(ex.dose) + "</span></div>" +
+      '<button class="btn-soft toggle" aria-expanded="false">How to</button>' +
+    "</div>" +
+    '<div class="ex-body">' +
+      (ex.why ? '<p class="why">' + esc(ex.why) + "</p>" : "") +
+      "<ol>" + ex.steps.map(st => "<li>" + esc(st) + "</li>").join("") + "</ol>" +
+      (ex.tip ? '<p class="tip">' + esc(ex.tip) + "</p>" : "") +
+      (id === "hockeyGame" || id === "skateSession" ? "" :
+        '<a class="btn-soft" target="_blank" rel="noopener noreferrer" href="' + demoUrl(ex) + '">▶ Watch demo videos</a>') +
+    "</div>";
+
+  if (tracked) {
+    const last = lastTime(id, logDate);
+    const n = Math.max(ex.sets, it && it.sets ? it.sets.length : 0);
+    html += '<div class="track">';
+    if (last) html += '<p class="last">Last time (' + fmtShort(last.date) + "): " + esc(fmtSets(id, last.sets)) + "</p>";
+    html += '<div class="sets">';
+    for (let i = 0; i < n; i++) html += setRow(ex, i, it && it.sets && it.sets[i], last && last.sets[i]);
+    html += '</div><button class="addset">+ Add set</button></div>';
+  }
+  card.innerHTML = html;
+
+  const cb = card.querySelector("input[type=checkbox]");
+  const ensure = () => {
+    const w = getLog(logDate, wid, true);
+    if (!w.items[id]) w.items[id] = { done: false, sets: [] };
+    return w.items[id];
+  };
+  cb.onchange = () => {
+    ensure().done = cb.checked;
+    card.classList.toggle("done", cb.checked);
+    commit(logDate, wid); updateBar();
+  };
+
+  const tg = card.querySelector(".toggle");
+  tg.onclick = () => {
+    const open = card.classList.toggle("open");
+    tg.setAttribute("aria-expanded", open);
+    tg.textContent = open ? "Hide" : "How to";
+  };
+
+  if (tracked) {
+    const setsEl = card.querySelector(".sets");
+    const bindInputs = () => {
+      setsEl.querySelectorAll("input").forEach(inp => {
+        inp.oninput = () => {
+          const item = ensure();
+          const i = +inp.dataset.i;
+          while (item.sets.length <= i) item.sets.push({ w: "", r: "" });
+          item.sets[i][inp.dataset.f] = inp.value;
+          // Auto-check when every planned set has reps/time filled in
+          const filled = item.sets.slice(0, ex.sets).filter(s => s.r !== "" && s.r != null).length;
+          if (!item.done && filled >= ex.sets) {
+            item.done = true; cb.checked = true; card.classList.add("done"); updateBar();
+          }
+          commit(logDate, wid);
+        };
+      });
+    };
+    bindInputs();
+    card.querySelector(".addset").onclick = () => {
+      const i = setsEl.querySelectorAll(".set").length;
+      setsEl.insertAdjacentHTML("beforeend", setRow(ex, i, null, null));
+      bindInputs();
+    };
+  }
+  return card;
+}
+
+function setRow(ex, i, val, lastVal) {
+  const w = val && val.w != null ? val.w : "";
+  const r = val && val.r != null ? val.r : "";
+  const phW = lastVal && lastVal.w ? lastVal.w : (ex.weightless ? "—" : "0");
+  const phR = lastVal && lastVal.r ? lastVal.r : "0";
+  const unit = ex.unit || "reps";
+  const wUnit = ex.weightless ? "+" : "lb";
+  const label = EX.hockeyGame === ex || EX.skateSession === ex ? "Time" : (ex.sets === 3 && CORE[1].concat(CORE[2]).some(k => EX[k] === ex) ? "Rd " + (i + 1) : "Set " + (i + 1));
+  return '<div class="set">' +
+    "<label>" + label + "</label>" +
+    '<div class="field"' + (ex.weightless ? ' style="visibility:hidden"' : "") + '><input type="number" inputmode="decimal" step="any" data-i="' + i + '" data-f="w" value="' + esc(w) + '" placeholder="' + esc(phW) + '" aria-label="' + esc(label) + ' weight"><span class="unit">' + wUnit + "</span></div>" +
+    '<div class="field"><input type="number" inputmode="decimal" step="any" data-i="' + i + '" data-f="r" value="' + esc(r) + '" placeholder="' + esc(phR) + '" aria-label="' + esc(label) + " " + esc(unit) + '"><span class="unit">' + esc(unit) + "</span></div>" +
+    "</div>";
+}
+
+document.getElementById("logDate").onchange = e => {
+  if (!e.target.value) return;
+  logDate = e.target.value;
+  renderWorkout();
+};
+
+// ================= Calendar view =================
+function renderCalendar() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  document.getElementById("monthName").textContent = calMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const cal = document.getElementById("cal");
+  cal.innerHTML = DAY_NAMES.map(d => '<div class="dow">' + d[0] + "</div>").join("");
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let i = 0; i < first; i++) cal.insertAdjacentHTML("beforeend", '<button class="out" tabindex="-1" aria-hidden="true"></button>');
+  for (let d = 1; d <= days; d++) {
+    const ds = y + "-" + pad(m + 1) + "-" + pad(d);
+    const log = db.logs[ds] || {};
+    const dots = Object.keys(log).filter(w => hasContent(log[w]))
+      .map(w => '<span class="dot" style="background:var(' + (WORKOUTS[w] || WORKOUTS.rest).color + ')"></span>').join("");
+    const b = document.createElement("button");
+    b.className = (ds === todayStr ? "today " : "") + (ds === calSel ? "sel" : "");
+    b.innerHTML = d + '<span class="dots">' + dots + "</span>";
+    b.setAttribute("aria-label", ds + (dots ? ", workout logged" : ""));
+    b.onclick = () => { calSel = ds; renderCalendar(); };
+    cal.appendChild(b);
+  }
+
+  document.getElementById("legend").innerHTML = Object.entries(WORKOUTS)
+    .map(([k, w]) => '<span><span class="dot" style="background:var(' + w.color + ')"></span>' + esc(w.name.split(":")[0]) + "</span>").join("");
+
+  // Stats for this month
+  const monthDates = Object.keys(db.logs).filter(ds => ds.startsWith(y + "-" + pad(m + 1)));
+  let gym = 0, hockey = 0, active = 0;
+  monthDates.forEach(ds => {
+    const ws = Object.keys(db.logs[ds]).filter(w => hasContent(db.logs[ds][w]));
+    if (ws.length) active++;
+    ws.forEach(w => { if (w.startsWith("gym")) gym++; if (w === "hockey") hockey++; });
+  });
+  document.getElementById("stats").innerHTML =
+    '<div class="stat"><b>' + gym + '</b><span>Gym sessions</span></div>' +
+    '<div class="stat"><b>' + hockey + '</b><span>Hockey</span></div>' +
+    '<div class="stat"><b>' + active + '</b><span>Active days</span></div>';
+
+  renderDetail();
+}
+
+function renderDetail() {
+  document.getElementById("detailTitle").textContent =
+    parseYmd(calSel).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const el = document.getElementById("detail");
+  const log = db.logs[calSel];
+  const wids = log ? Object.keys(log).filter(w => hasContent(log[w])) : [];
+  if (!wids.length) {
+    el.innerHTML = '<p class="empty" style="margin:0 0 10px">Nothing logged this day.</p>' +
+      (calSel <= todayStr ? '<button class="btn small" id="logThisDay">Log a workout for this day</button>' : "");
+    const b = document.getElementById("logThisDay");
+    if (b) b.onclick = () => { logDate = calSel; selectedDay = parseYmd(calSel).getDay(); setView("workout"); };
+    return;
+  }
+  el.innerHTML = "";
+  wids.forEach(wid => {
+    const w = log[wid];
+    const d = document.createElement("div");
+    d.className = "detail";
+    const lines = Object.entries(w.items || {})
+      .filter(([id, it]) => it.done || (it.sets || []).some(s => s.w || s.r))
+      .map(([id, it]) => {
+        const sets = fmtSets(id, it.sets);
+        return "<li>" + esc(EX[id] ? EX[id].name : id) + (sets ? ": " + esc(sets) : "") + "</li>";
+      }).join("");
+    d.innerHTML =
+      '<h4><span class="dot" style="background:var(' + (WORKOUTS[wid] || WORKOUTS.rest).color + ')"></span>' + esc((WORKOUTS[wid] || { name: wid }).name) +
+        (w.finished ? ' <span class="tag">✓ ' + new Date(w.finished).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "</span>" : "") + "</h4>" +
+      (lines ? "<ul>" + lines + "</ul>" : "") +
+      (w.notes && w.notes.trim() ? '<div class="notes">' + esc(w.notes) + "</div>" : "") +
+      '<div class="row"><button class="btn small edit">Edit</button><button class="btn danger small del">Delete</button></div>';
+    d.querySelector(".edit").onclick = () => {
+      logDate = calSel;
+      const idx = Object.keys(PLAN).map(Number).find(i => PLAN[i].id === wid);
+      selectedDay = idx != null ? idx : parseYmd(calSel).getDay();
+      setView("workout");
+    };
+    d.querySelector(".del").onclick = () => {
+      if (!confirm("Delete " + (WORKOUTS[wid] || { name: wid }).name + " on " + fmtShort(calSel) + "? This can't be undone.")) return;
+      wipe(calSel, wid); renderCalendar();
+    };
+    el.appendChild(d);
+  });
+}
+
+document.getElementById("prevMonth").onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); };
+document.getElementById("nextMonth").onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); };
+
+// ================= Backup =================
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById("exportBtn").onclick = () =>
+  download("workout-log-" + todayStr + ".json", JSON.stringify(db, null, 2), "application/json");
+document.getElementById("csvBtn").onclick = () => {
+  const rows = [["date", "workout", "exercise", "set", "weight_lb", "reps_or_time", "unit", "done", "notes"]];
+  Object.keys(db.logs).sort().forEach(ds => Object.entries(db.logs[ds]).forEach(([wid, w]) => {
+    if (!hasContent(w)) return;
+    let first = true;
+    Object.entries(w.items || {}).forEach(([id, it]) => {
+      const sets = (it.sets || []).length ? it.sets : [{ w: "", r: "" }];
+      sets.forEach((s, i) => {
+        rows.push([ds, wid, EX[id] ? EX[id].name : id, i + 1, s.w || "", s.r || "", (EX[id] || {}).unit || "", it.done ? "yes" : "", first ? (w.notes || "") : ""]);
+        first = false;
+      });
+    });
+    if (first && w.notes) rows.push([ds, wid, "", "", "", "", "", "", w.notes]);
+  }));
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+  download("workout-log-" + todayStr + ".csv", csv, "text/csv");
+};
+document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
+document.getElementById("importFile").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || typeof data.logs !== "object") throw new Error("bad file");
+      let n = 0;
+      for (const [ds, day] of Object.entries(data.logs)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || typeof day !== "object") continue;
+        db.logs[ds] = db.logs[ds] || {};
+        for (const [wid, w] of Object.entries(day)) {
+          if (w && typeof w === "object") db.logs[ds][wid] = Object.assign({}, w, { updated: Date.now() });
+        }
+        n++;
+      }
+      saveDB(); scheduleSync(0); renderCalendar();
+      alert("Imported " + n + " day(s).");
+    } catch (err) { alert("That file doesn't look like a workout backup."); }
+    e.target.value = "";
+  };
+  r.readAsText(f);
+};
+
+// ================= Tabs =================
+function setView(v) {
+  view = v;
+  document.getElementById("viewWorkout").classList.toggle("hidden", v !== "workout");
+  document.getElementById("viewCal").classList.toggle("hidden", v !== "calendar");
+  document.getElementById("tabWorkout").classList.toggle("active", v === "workout");
+  document.getElementById("tabCal").classList.toggle("active", v === "calendar");
+  if (v === "workout") renderWorkout();
+  else { const d = parseYmd(calSel); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); }
+  window.scrollTo(0, 0);
+}
+document.getElementById("tabWorkout").onclick = () => setView("workout");
+document.getElementById("tabCal").onclick = () => setView("calendar");
+
+// ================= Sync (Netlify function at /api/sync) =================
+const SYNC_KEY = "workoutSync.code";
+const SYNC_AT_KEY = "workoutSync.at";
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+let syncCode = lsGet(SYNC_KEY) || "";
+let syncStatus = syncCode ? "pending" : "off";
+let syncMsg = "";
+let syncTimer = null, syncing = false, syncAgain = false;
+let syncAt = +lsGet(SYNC_AT_KEY) || 0;
+
+function scheduleSync(delay) {
+  if (!syncCode) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, delay == null ? 1500 : delay);
+}
+
+async function syncNow() {
+  if (!syncCode) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  setSyncStatus("syncing");
+  try {
+    const before = JSON.stringify(db.logs);
+    let res;
+    try {
+      res = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-code": syncCode },
+        body: JSON.stringify({ logs: db.logs }),
+      });
+    } catch (e) {
+      throw new Error(navigator.onLine === false ? "offline" : "Couldn't reach the sync server.");
+    }
+    if (res.status === 404) throw new Error("Sync server not found. Sync only works on the Netlify site.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Sync failed (" + res.status + ").");
+    db.logs = mergeLogs(db.logs, data.logs || {});
+    saveDB();
+    syncAt = Date.now();
+    lsSet(SYNC_AT_KEY, String(syncAt));
+    setSyncStatus("ok");
+    if (JSON.stringify(db.logs) !== before) refreshView();
+  } catch (e) {
+    if (e.message === "offline") setSyncStatus("offline");
+    else setSyncStatus("error", e.message);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; syncNow(); }
+  }
+}
+
+function refreshView() {
+  // Don't re-render under the user's fingers while they're typing.
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+  if (view === "workout") renderWorkout(); else renderCalendar();
+}
+
+function setSyncStatus(s, msg) {
+  syncStatus = s;
+  syncMsg = msg || "";
+  const b = document.getElementById("syncBadge");
+  const label = { off: "Sync off", pending: "Syncing…", syncing: "Syncing…", ok: "✓ Synced", offline: "Offline", error: "Sync error" }[s];
+  b.textContent = label;
+  b.className = "sync-badge" + (s === "ok" ? " ok" : s === "error" ? " error" : "");
+  renderSyncBox();
+}
+
+function renderSyncBox() {
+  const box = document.getElementById("syncBox");
+  if (!syncCode) {
+    box.innerHTML =
+      '<p class="note" style="margin:0 0 10px">Make up a sync code and enter the same one on each device (phone, laptop). ' +
+      "Anyone with the code can see and edit your log, so use something long that only you know, like a short phrase.</p>" +
+      '<div class="row" style="margin-top:0">' +
+        '<input type="password" id="syncInput" placeholder="Sync code (8+ characters)" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:180px">' +
+        '<button class="btn small" id="syncOn">Turn on sync</button>' +
+      "</div>" +
+      '<label class="note" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="syncShow"> Show code</label>' +
+      '<p class="note" id="syncErr" style="margin:6px 0 0;color:var(--danger)"></p>';
+    const inp = document.getElementById("syncInput");
+    document.getElementById("syncShow").onchange = e => { inp.type = e.target.checked ? "text" : "password"; };
+    document.getElementById("syncOn").onclick = () => {
+      const v = inp.value.trim();
+      if (v.length < 8) { document.getElementById("syncErr").textContent = "Use at least 8 characters."; return; }
+      syncCode = v; lsSet(SYNC_KEY, v);
+      syncNow();
+    };
+    return;
+  }
+  const when = syncAt ? new Date(syncAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
+  const line = {
+    pending: "Syncing…", syncing: "Syncing…", ok: "Last synced " + when + ".",
+    offline: "You're offline. Changes will sync when you're back online.",
+    error: "Couldn't sync. Last synced " + when + ".",
+  }[syncStatus] || "";
+  box.innerHTML =
+    '<p style="margin:0 0 4px"><strong>Sync is on.</strong> ' + esc(line) + "</p>" +
+    (syncMsg ? '<p class="note" style="margin:0 0 4px;color:var(--danger)">' + esc(syncMsg) + "</p>" : "") +
+    '<div class="row"><button class="btn small" id="syncNowBtn">Sync now</button>' +
+    '<button class="btn ghost small" id="syncOff">Turn off on this device</button></div>';
+  document.getElementById("syncNowBtn").onclick = () => syncNow();
+  document.getElementById("syncOff").onclick = () => {
+    if (!confirm("Turn off sync on this device? Your log stays on this device and on the server.")) return;
+    syncCode = ""; syncAt = 0; lsDel(SYNC_KEY); lsDel(SYNC_AT_KEY);
+    setSyncStatus("off");
+  };
+}
+
+document.getElementById("syncBadge").onclick = () => {
+  setView("calendar");
+  document.getElementById("syncSection").scrollIntoView({ behavior: "smooth" });
+};
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+window.addEventListener("online", () => syncNow());
+
+setSyncStatus(syncStatus);
+renderWorkout();
+syncNow();
+</script>
+</body>
+</html>
