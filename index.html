@@ -132,6 +132,25 @@
     border-radius: 8px; padding: 6px 10px; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; flex: none;
     text-decoration: none; display: inline-block;
   }
+  .modal {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.72);
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .modal-box { width: 100%; max-width: 720px; background: var(--card); border-radius: 14px; overflow: hidden; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; }
+  .modal-head button { border: 0; background: var(--tag); color: var(--text); width: 36px; height: 36px; border-radius: 50%; font-size: 1rem; cursor: pointer; flex: none; }
+  .modal-video { position: relative; aspect-ratio: 16 / 9; background: #000; }
+  .modal-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .swap { display: none; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+  .ex.swapping .swap { display: block; }
+  .swap button {
+    display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; font: inherit; cursor: pointer;
+  }
+  .swap button span { display: block; color: var(--muted); font-size: .85rem; }
+  .swap button.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .ex-head .btn-soft + .btn-soft { margin-left: -6px; }
   .ex-body { display: none; padding: 4px 12px 12px; font-size: .92rem; border-top: 1px solid var(--line); }
   .ex.open .ex-body { display: block; }
   .ex-body ol { margin: 8px 0; padding-left: 20px; }
@@ -244,7 +263,9 @@
           <li><strong>Calories:</strong> about 300–500 below maintenance.</li>
           <li><strong>Sleep:</strong> 7–9 hours.</li>
           <li><strong>Progress:</strong> hit the top of the rep range on every set, then add weight next time. "Last time" shows what you did.</li>
-          <li><strong>Short on time?</strong> Skip Wednesday. Thursday and Saturday are the must-dos.</li>
+          <li><strong>Split:</strong> Push Wednesday, Pull Thursday, Legs Saturday. Each muscle group gets a full week to recover around hockey.</li>
+          <li><strong>Short on time?</strong> Never skip Legs. It matters most for skating and the board.</li>
+          <li><strong>No equipment or not comfortable with a move?</strong> Tap <strong>Swap</strong> on the exercise.</li>
         </ul>
       </div>
     </section>
@@ -304,6 +325,18 @@
   </div>
 </div>
 
+<div id="vidModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="vidTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="vidTitle"></strong>
+      <button id="vidClose" aria-label="Close video">✕</button>
+    </div>
+    <div class="modal-video">
+      <iframe id="vidFrame" title="Exercise video" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+  </div>
+</div>
+
 <script>
 // ================= Exercise library =================
 // sets: number of sets to track (0/absent = checkbox only). unit: what the reps field means.
@@ -337,10 +370,10 @@ const EX = {
   boxJump: { name: "Box jumps", dose: "3 × 5", sets: 3, unit: "reps", weightless: true,
     steps: ["Stand about a foot from a box.", "Swing your arms back, then jump and land softly with both feet.", "Land in a quarter squat with your knees over your toes.", "Step down. Don't jump down."],
     tip: "Use a box you can land on easily. Track box height in the weight field (inches) if you like." },
-  trapBar: { name: "Trap bar deadlift (or goblet squat)", dose: "3 × 6–8", sets: 3, unit: "reps",
+  trapBar: { name: "Trap bar deadlift", dose: "3 × 6–8", sets: 3, unit: "reps",
     steps: ["Stand in the middle of the bar, push your hips back and grip the handles.", "Chest up, brace your stomach.", "Push the floor away and stand tall.", "Lower with control."],
     tip: "Keep your lower back flat. If it rounds, the weight is too heavy." },
-  dbBench: { name: "Dumbbell bench press (or push-ups)", dose: "3 × 8–12", sets: 3, unit: "reps",
+  dbBench: { name: "Dumbbell bench press", dose: "3 × 8–12", sets: 3, unit: "reps",
     steps: ["Lie on a bench with the dumbbells over your chest.", "Lower them to chest level with your elbows at about 45°.", "Press back up."] },
   bulgarian: { name: "Bulgarian split squat", dose: "3 × 8 per leg", sets: 3, unit: "reps",
     steps: ["Put your rear foot on a bench and your front foot about 2 feet forward.", "Lower your back knee toward the floor.", "Drive up through your front heel."],
@@ -356,7 +389,7 @@ const EX = {
     steps: ["Hold dumbbells or a bar, knees slightly bent.", "Push your hips back and slide the weight down your thighs until you feel a hamstring stretch.", "Squeeze your glutes to stand up."] },
   stepUp: { name: "Step-ups or lateral step-ups", dose: "3 × 8 per leg", sets: 3, unit: "reps",
     steps: ["Use a box about knee height and put your whole foot on it.", "Drive through that heel to stand up.", "Don't push off with the back foot."] },
-  pullup: { name: "Pull-ups or lat pulldown", dose: "3 × 6–10", sets: 3, unit: "reps",
+  pullup: { name: "Pull-ups", dose: "3 × 6–10", sets: 3, unit: "reps",
     steps: ["Grip slightly wider than shoulders.", "Pull your chest toward the bar, leading with your elbows.", "Lower all the way down with control."],
     tip: "For pull-ups, use the weight field for added weight or assistance (e.g. -40)." },
   ohp: { name: "Dumbbell overhead press", dose: "3 × 8–10", sets: 3, unit: "reps",
@@ -369,7 +402,7 @@ const EX = {
     why: "Directly improves board control." },
 
   // Gym C upper
-  pullup3x8: { name: "Pull-ups or lat pulldown", dose: "3 × 8", sets: 3, unit: "reps",
+  pullup3x8: { name: "Pull-ups", dose: "3 × 8", sets: 3, unit: "reps",
     steps: ["Grip slightly wider than shoulders.", "Pull your chest toward the bar, leading with your elbows.", "Lower all the way down with control."] },
   incline: { name: "Incline dumbbell press", dose: "3 × 10", sets: 3, unit: "reps",
     steps: ["Set the bench to about 30°.", "Lower the dumbbells to your upper chest.", "Press up and slightly in."] },
@@ -403,6 +436,92 @@ const EX = {
     steps: ["Stand sideways to a wall about 3 feet away, holding a medicine ball at your hip.", "Load your back hip, then turn and throw the ball into the wall as hard as you can.", "Catch it and reset."],
     why: "Explosive rotation, the closest gym move to a slapshot." },
 
+  // ---- Alternatives (used by the Swap button) ----
+  broadJump: { name: "Broad jumps", dose: "3 × 5", sets: 3, unit: "reps", weightless: true,
+    steps: ["Feet hip-width apart. Swing your arms back and dip.", "Jump forward as far as you can.", "Land softly in a quarter squat and hold for a second.", "Walk back and reset."],
+    tip: "No box needed. Same explosive hip drive as a box jump." },
+  squatJump: { name: "Squat jumps", dose: "3 × 5", sets: 3, unit: "reps", weightless: true,
+    steps: ["Squat to about parallel.", "Jump straight up as high as you can.", "Land softly and reset before the next rep."] },
+  gobletSquat: { name: "Goblet squat", dose: "3 × 8–10", sets: 3, unit: "reps",
+    steps: ["Hold a dumbbell or kettlebell against your chest.", "Sit down between your heels with your chest up.", "Drive up through your whole foot."] },
+  dbDeadlift: { name: "Dumbbell deadlift", dose: "3 × 8", sets: 3, unit: "reps",
+    steps: ["Dumbbells at your sides, feet hip-width.", "Push your hips back and bend your knees until the bells reach mid-shin.", "Chest up, brace, and stand tall."],
+    tip: "Keep your lower back flat. Works the same muscles as the trap bar." },
+  legPress: { name: "Leg press", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Feet shoulder-width in the middle of the platform.", "Lower until your knees are at about 90°.", "Press up without locking your knees."] },
+  pushup: { name: "Push-ups", dose: "3 × 10–20", sets: 3, unit: "reps", weightless: true,
+    steps: ["Hands a bit wider than your shoulders, body in a straight line.", "Lower your chest to just above the floor, elbows at about 45°.", "Push back up.", "Too hard: hands on a bench. Too easy: feet on a bench."] },
+  machinePress: { name: "Machine chest press", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Set the seat so the handles are at mid-chest.", "Press out until your arms are nearly straight.", "Return slowly."] },
+  revLunge: { name: "Reverse lunge", dose: "3 × 8 per leg", sets: 3, unit: "reps",
+    steps: ["Hold dumbbells at your sides or use body weight.", "Step one foot back and lower your back knee toward the floor.", "Drive through your front heel to stand back up."],
+    tip: "Easier on balance and knees than a Bulgarian split squat." },
+  splitSquat: { name: "Split squat", dose: "3 × 8 per leg", sets: 3, unit: "reps",
+    steps: ["Stand in a long stride with both feet on the floor.", "Lower your back knee straight down.", "Push up through your front foot. Do all reps, then switch."] },
+  chestRow: { name: "Chest-supported row (machine or bench)", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Lie chest-down on an incline bench, or use a row machine with a chest pad.", "Pull the handles or dumbbells toward your ribs.", "Squeeze your shoulder blades, then lower slowly."] },
+  invertedRow: { name: "Inverted row", dose: "3 × 8–12", sets: 3, unit: "reps", weightless: true,
+    steps: ["Hang under a bar in a rack (or a Smith machine) at about waist height.", "Keep your body straight and pull your chest to the bar.", "Lower slowly. Walk your feet back to make it easier."] },
+  latPulldown: { name: "Lat pulldown", dose: "3 × 8–12", sets: 3, unit: "reps",
+    steps: ["Grip slightly wider than shoulders.", "Lean back a little and pull the bar to your upper chest.", "Let it up slowly until your arms are straight."] },
+  shoulderTaps: { name: "Plank shoulder taps", dose: "10 per side", sets: 3, unit: "reps", weightless: true,
+    steps: ["Get into a high plank with your feet a bit wider than hips.", "Tap one shoulder with the opposite hand.", "Don't let your hips rock side to side."],
+    why: "Trains your core to resist twisting, like the Pallof press, with no equipment." },
+  lateralLunge: { name: "Lateral lunge", dose: "3 × 8 per side", sets: 3, unit: "reps",
+    steps: ["Take a big step to the side.", "Sit back into that hip, keeping the other leg straight.", "Push back to the middle."],
+    tip: "A lower-impact version of skater jumps that still works the side-to-side stride." },
+  lineHops: { name: "Lateral line hops", dose: "3 × 15 sec", sets: 3, unit: "sec", weightless: true,
+    steps: ["Stand next to a line on the floor.", "Hop side to side over it on both feet, fast and light.", "Stay on the balls of your feet."] },
+  singleLegRdl: { name: "Single-leg Romanian deadlift", dose: "3 × 8 per leg", sets: 3, unit: "reps",
+    steps: ["Hold a dumbbell in the opposite hand to your standing leg.", "Hinge forward and let your back leg rise behind you.", "Go until you feel a hamstring stretch, then stand up."],
+    why: "Hamstrings plus balance in one move." },
+  kbSwing: { name: "Kettlebell swing", dose: "3 × 12", sets: 3, unit: "reps",
+    steps: ["Hike the kettlebell back between your legs.", "Snap your hips forward to swing it to chest height.", "Let it fall back and hinge again. Your arms just guide it."] },
+  hipThrust: { name: "Hip thrust or glute bridge", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Upper back on a bench (or lie on the floor for a bridge), weight across your hips.", "Drive your hips up until your body is flat from knees to shoulders.", "Squeeze your glutes at the top, then lower."] },
+  landminePress: { name: "Landmine press", dose: "3 × 8 per side", sets: 3, unit: "reps",
+    steps: ["Hold the end of a barbell anchored in a corner or landmine, at your shoulder.", "Press up and forward until your arm is straight.", "Lower with control."],
+    tip: "Easier on the shoulders than pressing straight overhead." },
+  machineShoulder: { name: "Machine shoulder press", dose: "3 × 10", sets: 3, unit: "reps",
+    steps: ["Set the seat so the handles are at shoulder height.", "Press up until your arms are nearly straight.", "Lower slowly."] },
+  pikePushup: { name: "Pike push-ups", dose: "3 × 8–10", sets: 3, unit: "reps", weightless: true,
+    steps: ["Start in a push-up, then walk your feet in so your hips go up into an upside-down V.", "Bend your elbows to lower your head toward the floor.", "Press back up."] },
+  adductorRaise: { name: "Side-lying adductor raise", dose: "3 × 10 per side", sets: 3, unit: "reps", weightless: true,
+    steps: ["Lie on your side. Cross your top leg over and plant that foot in front.", "Lift your bottom leg as high as you can.", "Lower slowly."],
+    why: "An easier groin exercise than the Copenhagen plank." },
+  adductorSqueeze: { name: "Adductor squeeze", dose: "3 × 20 sec", sets: 3, unit: "sec", weightless: true,
+    steps: ["Lie on your back with knees bent and a ball, pillow or foam roller between your knees.", "Squeeze as hard as you comfortably can and hold."] },
+  adductorMachine: { name: "Adductor machine", dose: "3 × 12", sets: 3, unit: "reps",
+    steps: ["Sit with the pads on the inside of your knees.", "Squeeze your legs together.", "Let them open slowly."] },
+  bandPullApart: { name: "Band pull-aparts", dose: "2 × 15", sets: 2, unit: "reps", weightless: true,
+    steps: ["Hold a band at shoulder height with straight arms.", "Pull it apart until it touches your chest.", "Squeeze your shoulder blades, then return slowly."] },
+  reverseFly: { name: "Rear delt fly", dose: "2 × 15", sets: 2, unit: "reps",
+    steps: ["Hinge forward with light dumbbells hanging down.", "Raise them out to the sides with a slight elbow bend.", "Squeeze your shoulder blades, then lower."] },
+  dbChop: { name: "Dumbbell woodchop", dose: "8 per side", sets: 3, unit: "reps",
+    steps: ["Hold one dumbbell with both hands above one shoulder.", "Chop it diagonally down to the opposite hip, turning through your hips.", "Return with control."] },
+  walkout: { name: "Plank walkouts", dose: "6", sets: 3, unit: "reps", weightless: true,
+    steps: ["Stand, bend down and put your hands on the floor.", "Walk your hands out as far as you can while keeping your back flat.", "Walk back in and stand up."],
+    tip: "A no-equipment version of the ab wheel." },
+  sidePlankDip: { name: "Side plank hip dips", dose: "10 per side", sets: 3, unit: "reps", weightless: true,
+    steps: ["Get into a side plank on your elbow.", "Lower your hip toward the floor, then lift it back up.", "Keep your body facing forward."] },
+  rotPull: { name: "Band or cable rotational pull", dose: "6 per side, fast", sets: 3, unit: "reps",
+    steps: ["Stand sideways to a band or cable at chest height.", "Rotate away hard through your hips, pulling the handle across your body.", "Return slowly and repeat."],
+    why: "Explosive rotation like the med ball throw, without a wall." },
+
+  // Push day extras
+  pushdown: { name: "Triceps rope pushdown", dose: "3 × 12", sets: 3, unit: "reps",
+    steps: ["Set a rope on a high cable. Elbows tucked at your sides.", "Push down until your arms are straight and spread the rope at the bottom.", "Let it up slowly without your elbows drifting forward."] },
+  benchDip: { name: "Bench dips", dose: "3 × 10–15", sets: 3, unit: "reps", weightless: true,
+    steps: ["Hands on the edge of a bench behind you, legs out in front.", "Bend your elbows to lower your hips until your upper arms are about level.", "Press back up. Bend your knees to make it easier."] },
+  closePushup: { name: "Close-grip push-ups", dose: "3 × 10–15", sets: 3, unit: "reps", weightless: true,
+    steps: ["Hands under your shoulders, elbows tucked to your sides.", "Lower your chest toward your hands.", "Press up. Hands on a bench to make it easier."] },
+  declinePushup: { name: "Feet-up push-ups", dose: "3 × 10–15", sets: 3, unit: "reps", weightless: true,
+    steps: ["Feet on a bench, hands on the floor a bit wider than shoulders.", "Lower your chest toward the floor, body straight.", "Press back up."],
+    tip: "Feet up shifts the work to your upper chest, like an incline press." },
+  openBook: { name: "Open book (upper-back rotation)", dose: "8 per side", search: "thoracic open book stretch",
+    steps: ["Lie on your side, knees bent to 90°, arms straight out in front together.", "Keep your knees down and open your top arm up and over to the other side, following it with your eyes.", "Pause, breathe out, and return."],
+    why: "Upper-back rotation for shooting, passing and turning on a board. Pressing tightens this area, so it's a good finisher on push day." },
+
   // Hockey / skate sessions (logged as a single item)
   hockeyGame: { name: "Hockey", dose: "Game or practice", sets: 1, unit: "min", weightless: true,
     steps: ["Log how long you played in the minutes field."] },
@@ -411,6 +530,116 @@ const EX = {
 };
 
 // Two core circuits, alternated each week
+// One form video per exercise, played in a pop-up (YouTube IDs, all checked as embeddable).
+const VIDEOS = {
+  cardio: "TWMzgPamY8U",
+  jumpRope: "qK9OCIy2M2E",
+  legSwings: "naW8u72lOzI",
+  hipCircles: "Wh1Kg2iqBiw",
+  lungeTwist: "7yrkGWJHSP0",
+  ankleRolls: "mzTQGYGI0Ng",
+  kneeToWall: "ElrpduJn92Y",
+  ninetyNinety: "m51AZSXMvEA",
+  squatHold: "IHApHfNA2Ag",
+  couch: "d9pOjXCKGN8",
+  boxJump: "v9cZQqGX1Xk",
+  trapBar: "EsqwERaSTMI",
+  dbBench: "QsYre__-aro",
+  bulgarian: "hiLF_pF3EJM",
+  dbRow: "gfUg6qWohTk",
+  bounds: "Xz27DudBfSs",
+  rdl: "5zmlnbWb-g4",
+  stepUp: "6g7LnS8Y7jI",
+  pullup: "eGo4IYlbE5g",
+  ohp: "Did01dFR3Lk",
+  copenhagen: "5Hs7AfiMXgs",
+  balance: "7SF7AYh2_Yw",
+  pullup3x8: "eGo4IYlbE5g",
+  incline: "OC7Qs_SAO2E",
+  cableRow: "vwHG9Jfu4sw",
+  facePull: "ljgqer1ZpXg",
+  pallof: "nFspBRHke4w",
+  woodchop: "WKFHw415Vdw",
+  deadBug: "GbSC02oU3To",
+  rollout: "vncVOEtMhpk",
+  sidePlank: "NXr4Fw8q60o",
+  suitcase: "y-hn_Ha1-RE",
+  birdDog: "haljYutC2Vw",
+  mbThrow: "o9BC7lgN1bo",
+  broadJump: "uhz-ia-2UcM",
+  squatJump: "YGGq0AE5Uyc",
+  gobletSquat: "Mu7aVOjEBdA",
+  dbDeadlift: "Ipi8_vz8_z0",
+  legPress: "K5n2vg3oZa4",
+  pushup: "I9fsqKE5XHo",
+  machinePress: "P8Hx90LdGH4",
+  revLunge: "Ry-wqegeKlE",
+  splitSquat: "hXpGSa5HYqY",
+  chestRow: "FU6YQawma2Q",
+  invertedRow: "GdyhjXlxE-U",
+  latPulldown: "SALxEARiMkw",
+  shoulderTaps: "F_9jXFP8dD4",
+  lateralLunge: "vwK7vZNQwUI",
+  lineHops: "5z_SGopNdco",
+  singleLegRdl: "J0bEKhnP-Mw",
+  kbSwing: "DqkYuWR4zRI",
+  hipThrust: "Q_Bpj91Yiis",
+  landminePress: "n1NSt-h-tHA",
+  machineShoulder: "3R14MnZbcpw",
+  pikePushup: "lIZ_C4VJnmc",
+  adductorRaise: "lhwT35sshrI",
+  adductorSqueeze: "DiJUsUfp0Ak",
+  adductorMachine: "MLBm7i341Rw",
+  bandPullApart: "stwYTTPXubo",
+  reverseFly: "ttvfGg9d76c",
+  dbChop: "b65s5BtdOEc",
+  walkout: "ZY2ji_Ho0dA",
+  sidePlankDip: "BWQRVB4LyFI",
+  rotPull: "5qTMvuj63qA",
+  openBook: "YMswmjk7Qj4",
+  pushdown: "-xa-6cQaZKY",
+  benchDip: "c3ZGl4pAwZ4",
+  closePushup: "2cdIRe5tcqI",
+  declinePushup: "_wGqRX_E1Rk",
+};
+
+// Swap options: same movement and muscles, different (or no) equipment.
+const ALTS = {
+  boxJump: ["broadJump", "squatJump"],
+  trapBar: ["gobletSquat", "dbDeadlift", "legPress"],
+  // Options never repeat within one day, so two swaps can't land on the same exercise.
+  dbBench: ["pushup", "machinePress"],
+  incline: ["declinePushup"],
+  ohp: ["landminePress", "machineShoulder", "pikePushup"],
+  pushdown: ["benchDip", "closePushup"],
+  bandPullApart: ["reverseFly"],
+  bulgarian: ["revLunge", "splitSquat"],
+  dbRow: ["chestRow"],
+  cableRow: ["invertedRow"],
+  pullup: ["latPulldown"],
+  pullup3x8: ["latPulldown", "invertedRow"],
+  pallof: ["shoulderTaps"],
+  bounds: ["lateralLunge", "lineHops"],
+  rdl: ["singleLegRdl", "kbSwing", "hipThrust"],
+  stepUp: ["revLunge", "splitSquat"],
+  copenhagen: ["adductorRaise", "adductorSqueeze", "adductorMachine"],
+  facePull: ["bandPullApart", "reverseFly"],
+  woodchop: ["dbChop"],
+  rollout: ["walkout"],
+  suitcase: ["sidePlankDip"],
+  mbThrow: ["rotPull"],
+};
+const SWAP_KEY = "workoutSwaps.v1";
+let swaps = (() => { try { return JSON.parse(localStorage.getItem(SWAP_KEY)) || {}; } catch (e) { return {}; } })();
+const itemHasData = it => !!it && (it.done || (it.sets || []).some(s => s.w !== "" && s.w != null || s.r !== "" && s.r != null));
+// Which exercise to show for a planned slot: whatever you already logged today, else your last swap.
+function pickEx(base, existing) {
+  const group = [base].concat(ALTS[base] || []);
+  const hit = existing && group.find(id => itemHasData(existing.items[id]));
+  if (hit) return hit;
+  return group.includes(swaps[base]) ? swaps[base] : base;
+}
+
 const CORE = {
   1: ["pallof", "deadBug", "sidePlank", "suitcase"],
   2: ["woodchop", "rollout", "birdDog", "mbThrow"],
@@ -429,10 +658,11 @@ const MOBILITY = ["kneeToWall", "ninetyNinety", "squatHold", "couch"];
 const WORKOUTS = {
   rest:   { name: "Rest + mobility", color: "--c-rest" },
   hockey: { name: "Hockey", color: "--c-hockey" },
-  gymC:   { name: "Gym C: upper + core", color: "--c-gymC" },
-  gymA:   { name: "Gym A: strength + power", color: "--c-gymA" },
+  // ids kept from the old Gym A/B/C plan so past logs stay linked to the same day.
+  gymC:   { name: "Push: chest, shoulders, triceps", color: "--c-gymC" },
+  gymA:   { name: "Pull: back + core", color: "--c-gymA" },
   skate:  { name: "Skate + mobility", color: "--c-skate" },
-  gymB:   { name: "Gym B: single-leg + balance", color: "--c-gymB" },
+  gymB:   { name: "Legs: power + balance", color: "--c-gymB" },
 };
 
 const PLAN = {
@@ -444,25 +674,27 @@ const PLAN = {
   2: { id: "hockey", short: "Hockey", title: "Hockey night", sub: "Second night in a row. Warm up well.", time: "Warm-up · 5 min",
        sections: [{ title: "Pre-hockey warm-up", items: ["legSwings", "hipCircles", "lungeTwist"] }, { title: "Game", items: ["hockeyGame"] }],
        note: "After the game: drink water and have a protein-rich meal." },
-  3: { id: "gymC", short: "Gym C", title: "Gym C: upper body + core", sub: "No legs today. They're recovering from hockey. Optional on busy weeks.", time: "35–40 min",
+  3: { id: "gymC", short: "Push", title: "Push: chest, shoulders, triceps", sub: "Upper body only. Your legs are recovering from two hockey nights.", time: "40 min",
        sections: [
          { title: "Warm-up", items: WARMUP },
-         { title: "Upper body", items: ["pullup3x8", "incline", "cableRow", "facePull"], note: "Superset pull-ups with incline press, and cable rows with face pulls, to save time." },
-         { title: "Core", items: "CORE" },
+         { title: "Push", items: ["dbBench", "ohp", "incline", "pushdown"], note: "Rest 90 sec after bench and overhead press, 60 sec after the rest. Add weight once you hit the top of the rep range on every set." },
+         { title: "Shoulder health", items: ["bandPullApart"], note: "Balances all the pressing so your shoulders stay healthy." },
+         { title: "Mobility", items: ["openBook"] },
        ] },
-  4: { id: "gymA", short: "Gym A", title: "Gym A: strength + power", sub: "Your hardest leg day of the week.", time: "40–45 min",
+  4: { id: "gymA", short: "Pull", title: "Pull: back + core", sub: "Back strength for battles on the boards and an upright posture, plus core for balance.", time: "40 min",
        sections: [
          { title: "Warm-up", items: WARMUP },
-         { title: "Power", items: ["boxJump"] },
-         { title: "Strength", items: ["trapBar", "dbBench", "bulgarian", "dbRow", "pallof"], note: "Superset split squats with rows, and bench with Pallof press. Rest 60–90 sec between pairs." },
+         { title: "Pull", items: ["pullup", "dbRow", "cableRow", "facePull"], note: "Rest 90 sec after pull-ups, 60 sec after the rest." },
+         { title: "Core", items: "CORE" },
        ] },
   5: { id: "skate", short: "Skate", title: "Skate or rest", sub: "Go skate if you feel good. Otherwise, rest.", time: "Optional · 10 min",
        sections: [{ title: "Skate", items: ["skateSession"] }, { title: "Mobility", items: MOBILITY }] },
-  6: { id: "gymB", short: "Gym B", title: "Gym B: single-leg + balance", sub: "Builds your stride and your balance on the board.", time: "40–45 min",
+  6: { id: "gymB", short: "Legs", title: "Legs: power, strength + balance", sub: "Your stride, your jumps and your balance on the board. Hardest day of the week, with Sunday to recover before hockey.", time: "45–50 min",
        sections: [
          { title: "Warm-up", items: WARMUP },
-         { title: "Power", items: ["bounds"] },
-         { title: "Strength", items: ["rdl", "stepUp", "pullup", "ohp", "copenhagen", "balance"] },
+         { title: "Power", items: ["boxJump", "bounds"], note: "Do these fresh, before anything heavy. Full rest between sets: quality over speed." },
+         { title: "Strength", items: ["trapBar", "bulgarian", "rdl", "copenhagen"], note: "Rest 2 min after deadlifts, 90 sec after the rest." },
+         { title: "Balance + mobility", items: ["balance", "kneeToWall", "ninetyNinety"] },
        ] },
 };
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -638,7 +870,7 @@ function renderWorkout() {
         renderWorkout();
       };
     });
-    items.forEach(id => { total++; s.appendChild(exCard(id, wid, existing, updateBar)); });
+    items.forEach(base => { total++; s.appendChild(exCard(pickEx(base, existing), wid, existing, updateBar, base)); });
     main.appendChild(s);
   });
 
@@ -676,8 +908,10 @@ function renderWorkout() {
   updateBar();
 }
 
-function exCard(id, wid, existing, updateBar) {
+function exCard(id, wid, existing, updateBar, base) {
   const ex = EX[id];
+  base = base || id;
+  const group = [base].concat(ALTS[base] || []);
   const it = existing && existing.items[id];
   const tracked = ex.sets > 0;
   const card = document.createElement("div");
@@ -686,15 +920,21 @@ function exCard(id, wid, existing, updateBar) {
   let html =
     '<div class="ex-head">' +
       '<input type="checkbox" aria-label="Mark ' + esc(ex.name) + ' done"' + (it && it.done ? " checked" : "") + ">" +
-      '<div class="ex-title"><strong>' + esc(ex.name) + "</strong><span>" + esc(ex.dose) + "</span></div>" +
+      '<div class="ex-title"><strong>' + esc(ex.name) + "</strong><span>" + esc(ex.dose) +
+        (id !== base ? " · instead of " + esc(EX[base].name) : "") + "</span></div>" +
+      (group.length > 1 ? '<button class="btn-soft swapbtn" aria-expanded="false">Swap</button>' : "") +
       '<button class="btn-soft toggle" aria-expanded="false">How to</button>' +
     "</div>" +
+    (group.length > 1 ? '<div class="swap"><p class="note" style="margin:0 0 6px">Same muscles, different equipment:</p>' +
+      group.map(g => '<button data-g="' + g + '"' + (g === id ? ' class="cur" aria-current="true"' : "") + "><strong>" + esc(EX[g].name) +
+        (g === base ? " (planned)" : "") + "</strong><span>" + esc(EX[g].dose) + "</span></button>").join("") + "</div>" : "") +
     '<div class="ex-body">' +
       (ex.why ? '<p class="why">' + esc(ex.why) + "</p>" : "") +
       "<ol>" + ex.steps.map(st => "<li>" + esc(st) + "</li>").join("") + "</ol>" +
       (ex.tip ? '<p class="tip">' + esc(ex.tip) + "</p>" : "") +
       (id === "hockeyGame" || id === "skateSession" ? "" :
-        '<a class="btn-soft" target="_blank" rel="noopener noreferrer" href="' + demoUrl(ex) + '">▶ Watch demo videos</a>') +
+        (VIDEOS[id] ? '<button class="btn-soft vidbtn">▶ Watch how</button>' :
+          '<a class="btn-soft" target="_blank" rel="noopener noreferrer" href="' + demoUrl(ex) + '">▶ Watch demo videos</a>')) +
     "</div>";
 
   if (tracked) {
@@ -719,6 +959,30 @@ function exCard(id, wid, existing, updateBar) {
     card.classList.toggle("done", cb.checked);
     commit(logDate, wid); updateBar();
   };
+
+  const vb = card.querySelector(".vidbtn");
+  if (vb) vb.onclick = () => openVideo(VIDEOS[id], ex.name);
+
+  const sb = card.querySelector(".swapbtn");
+  if (sb) {
+    sb.onclick = () => {
+      const open = card.classList.toggle("swapping");
+      sb.setAttribute("aria-expanded", open);
+    };
+    card.querySelectorAll(".swap button").forEach(b => {
+      b.onclick = () => {
+        const g = b.dataset.g;
+        if (g === id) { card.classList.remove("swapping"); return; }
+        const w = getLog(logDate, wid, false);
+        if (w && itemHasData(w.items[id]) &&
+            !confirm("Switch to " + EX[g].name + "? What you logged for " + ex.name + " today will be cleared.")) return;
+        swaps[base] = g;
+        try { localStorage.setItem(SWAP_KEY, JSON.stringify(swaps)); } catch (e) {}
+        if (w && w.items[id]) { delete w.items[id]; commit(logDate, wid); }
+        renderWorkout();
+      };
+    });
+  }
 
   const tg = card.querySelector(".toggle");
   tg.onclick = () => {
@@ -755,6 +1019,23 @@ function exCard(id, wid, existing, updateBar) {
   return card;
 }
 
+// Video pop-up: plays inside the app, no new tab.
+function openVideo(vid, title) {
+  const dlg = document.getElementById("vidModal");
+  document.getElementById("vidTitle").textContent = title;
+  document.getElementById("vidFrame").src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0&modestbranding=1";
+  dlg.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeVideo() {
+  document.getElementById("vidFrame").src = "about:blank";
+  document.getElementById("vidModal").classList.add("hidden");
+  document.body.style.overflow = "";
+}
+document.getElementById("vidClose").onclick = closeVideo;
+document.getElementById("vidModal").onclick = e => { if (e.target.id === "vidModal") closeVideo(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeVideo(); });
+
 function setRow(ex, i, val, lastVal) {
   const w = val && val.w != null ? val.w : "";
   const r = val && val.r != null ? val.r : "";
@@ -762,7 +1043,7 @@ function setRow(ex, i, val, lastVal) {
   const phR = lastVal && lastVal.r ? lastVal.r : "0";
   const unit = ex.unit || "reps";
   const wUnit = ex.weightless ? "+" : "lb";
-  const label = EX.hockeyGame === ex || EX.skateSession === ex ? "Time" : (ex.sets === 3 && CORE[1].concat(CORE[2]).some(k => EX[k] === ex) ? "Rd " + (i + 1) : "Set " + (i + 1));
+  const label = EX.hockeyGame === ex || EX.skateSession === ex ? "Time" : (ex.sets === 3 && CORE[1].concat(CORE[2]).some(k => [k].concat(ALTS[k] || []).some(a => EX[a] === ex)) ? "Rd " + (i + 1) : "Set " + (i + 1));
   return '<div class="set">' +
     "<label>" + label + "</label>" +
     '<div class="field"' + (ex.weightless ? ' style="visibility:hidden"' : "") + '><input type="number" inputmode="decimal" step="any" data-i="' + i + '" data-f="w" value="' + esc(w) + '" placeholder="' + esc(phW) + '" aria-label="' + esc(label) + ' weight"><span class="unit">' + wUnit + "</span></div>" +
