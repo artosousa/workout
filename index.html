@@ -85,6 +85,12 @@
     width: 6px; height: 6px; border-radius: 50%; background: var(--done);
   }
 
+  .seg { display: inline-flex; gap: 3px; background: var(--tag); border-radius: 9px; padding: 3px; margin: 0 0 10px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); border-radius: 7px;
+    padding: 6px 14px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+  }
+  .seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
   .hero h2 { margin: 0 0 2px; font-size: 1.3rem; }
   .hero p { margin: 0; color: var(--muted); }
@@ -303,8 +309,11 @@
 // sets: number of sets to track (0/absent = checkbox only). unit: what the reps field means.
 const EX = {
   // Warm-up & mobility
-  cardio: { name: "Bike or jump rope", dose: "2 min easy",
+  cardio: { name: "Easy bike", dose: "2 min easy",
     steps: ["Easy pace. Just get warm and breathing a little harder."] },
+  jumpRope: { name: "Jump rope", dose: "4 min: 30 sec on, 15 sec off", search: "jump rope warm up beginner",
+    steps: ["First minute: easy two-foot bounces.", "Then rounds of 30 sec faster (alternate feet, high knees, side to side) and 15 sec rest.", "Stay on the balls of your feet with small, quiet hops."],
+    why: "Warms up your calves and ankles and gets your feet quick, like on skates." },
   legSwings: { name: "Leg swings", dose: "10 each way, per leg",
     steps: ["Hold a wall. Swing one leg forward and back, then side to side.", "Stay relaxed and let the range build each rep."] },
   hipCircles: { name: "Hip circles", dose: "10 per side",
@@ -407,7 +416,13 @@ const CORE = {
   2: ["woodchop", "rollout", "birdDog", "mbThrow"],
 };
 
-const WARMUP = ["cardio", "legSwings", "hipCircles", "lungeTwist", "ankleRolls"];
+// Warm-up choices for gym days. The picker remembers your last choice on this device.
+const WARMUPS = {
+  bike: { label: "Bike", items: ["cardio", "legSwings", "hipCircles", "lungeTwist", "ankleRolls"] },
+  rope: { label: "Jump rope", items: ["ankleRolls", "jumpRope", "legSwings", "hipCircles", "lungeTwist"] },
+};
+const WARMUP = "WARMUP";
+const WARMUP_KEY = "workoutWarmup.v1";
 const MOBILITY = ["kneeToWall", "ninetyNinety", "squatHold", "couch"];
 
 // ================= Weekly schedule (0 = Sunday) =================
@@ -592,14 +607,37 @@ function renderWorkout() {
     document.getElementById("bar").style.width = (total ? (n / total) * 100 : 0) + "%";
   };
 
+  // Warm-up choice: whatever was already logged for this day wins, else the last one picked.
+  let warm = (() => { try { return localStorage.getItem(WARMUP_KEY); } catch (e) { return null; } })();
+  if (existing && existing.items.jumpRope) warm = "rope";
+  else if (existing && existing.items.cardio) warm = "bike";
+  if (!WARMUPS[warm]) warm = "bike";
+
   plan.sections.forEach(sec => {
     const isCore = sec.items === "CORE";
-    const items = isCore ? CORE[coreNum] : sec.items;
+    const isWarm = sec.items === WARMUP;
+    const items = isCore ? CORE[coreNum] : isWarm ? WARMUPS[warm].items : sec.items;
     const s = document.createElement("section");
     let html = "<h3>" + (isCore ? "Core circuit " + coreNum + ": 3 rounds" : esc(sec.title)) + "</h3>";
+    if (isWarm) html += '<div class="seg" role="group" aria-label="Choose warm-up">' +
+      Object.entries(WARMUPS).map(([k, w]) =>
+        '<button data-w="' + k + '" aria-pressed="' + (k === warm) + '"' + (k === warm ? ' class="active"' : "") + ">" + esc(w.label) + "</button>").join("") +
+      "</div>";
     if (isCore) html += '<p class="note">Do all 4 back to back, rest 30–45 sec, repeat. Each set below is one round. Switches to circuit ' + (coreNum === 1 ? 2 : 1) + " next week.</p>";
     if (sec.note) html += '<p class="note">' + esc(sec.note) + "</p>";
     s.innerHTML = html;
+    s.querySelectorAll(".seg button").forEach(b => {
+      b.onclick = () => {
+        try { localStorage.setItem(WARMUP_KEY, b.dataset.w); } catch (e) {}
+        // Drop the other warm-up's cardio item from today's log so the switch sticks.
+        const w = getLog(logDate, wid, false);
+        if (w) {
+          const other = b.dataset.w === "rope" ? "cardio" : "jumpRope";
+          if (w.items[other]) { delete w.items[other]; commit(logDate, wid); }
+        }
+        renderWorkout();
+      };
+    });
     items.forEach(id => { total++; s.appendChild(exCard(id, wid, existing, updateBar)); });
     main.appendChild(s);
   });
