@@ -263,7 +263,7 @@
           <li><strong>Calories:</strong> about 300–500 below maintenance.</li>
           <li><strong>Sleep:</strong> 7–9 hours.</li>
           <li><strong>Progress:</strong> hit the top of the rep range on every set, then add weight next time. "Last time" shows what you did.</li>
-          <li><strong>Split:</strong> Push Wednesday, Pull Thursday, Legs Saturday. Each muscle group gets a full week to recover around hockey.</li>
+          <li><strong>Split:</strong> Push Wednesday, Legs Thursday, Pull Saturday. Legs get four days to recover before Monday hockey.</li>
           <li><strong>Short on time?</strong> Never skip Legs. It matters most for skating and the board.</li>
           <li><strong>No equipment or not comfortable with a move?</strong> Tap <strong>Swap</strong> on the exercise.</li>
         </ul>
@@ -660,9 +660,9 @@ const WORKOUTS = {
   hockey: { name: "Hockey", color: "--c-hockey" },
   // ids kept from the old Gym A/B/C plan so past logs stay linked to the same day.
   gymC:   { name: "Push: chest, shoulders, triceps", color: "--c-gymC" },
-  gymA:   { name: "Pull: back + core", color: "--c-gymA" },
+  gymA:   { name: "Legs: power + balance", color: "--c-gymA" },
   skate:  { name: "Skate + mobility", color: "--c-skate" },
-  gymB:   { name: "Legs: power + balance", color: "--c-gymB" },
+  gymB:   { name: "Pull: back + core", color: "--c-gymB" },
 };
 
 const PLAN = {
@@ -681,20 +681,20 @@ const PLAN = {
          { title: "Shoulder health", items: ["bandPullApart"], note: "Balances all the pressing so your shoulders stay healthy." },
          { title: "Mobility", items: ["openBook"] },
        ] },
-  4: { id: "gymA", short: "Pull", title: "Pull: back + core", sub: "Back strength for battles on the boards and an upright posture, plus core for balance.", time: "40 min",
-       sections: [
-         { title: "Warm-up", items: WARMUP },
-         { title: "Pull", items: ["pullup", "dbRow", "cableRow", "facePull"], note: "Rest 90 sec after pull-ups, 60 sec after the rest." },
-         { title: "Core", items: "CORE" },
-       ] },
-  5: { id: "skate", short: "Skate", title: "Skate or rest", sub: "Go skate if you feel good. Otherwise, rest.", time: "Optional · 10 min",
-       sections: [{ title: "Skate", items: ["skateSession"] }, { title: "Mobility", items: MOBILITY }] },
-  6: { id: "gymB", short: "Legs", title: "Legs: power, strength + balance", sub: "Your stride, your jumps and your balance on the board. Hardest day of the week, with Sunday to recover before hockey.", time: "45–50 min",
+  4: { id: "gymA", short: "Legs", title: "Legs: power, strength + balance", sub: "Your stride, your jumps and your balance on the board. Hardest day of the week, with four days to recover before hockey.", time: "45–50 min",
        sections: [
          { title: "Warm-up", items: WARMUP },
          { title: "Power", items: ["boxJump", "bounds"], note: "Do these fresh, before anything heavy. Full rest between sets: quality over speed." },
          { title: "Strength", items: ["trapBar", "bulgarian", "rdl", "copenhagen"], note: "Rest 2 min after deadlifts, 90 sec after the rest." },
          { title: "Balance + mobility", items: ["balance", "kneeToWall", "ninetyNinety"] },
+       ] },
+  5: { id: "skate", short: "Skate", title: "Skate or rest", sub: "Day after legs: an easy skate helps the soreness. If you're beat, rest.", time: "Optional · 10 min",
+       sections: [{ title: "Skate", items: ["skateSession"] }, { title: "Mobility", items: MOBILITY }] },
+  6: { id: "gymB", short: "Pull", title: "Pull: back + core", sub: "Back strength for battles on the boards and an upright posture, plus core for balance. Leaves your legs fresh for Monday.", time: "40 min",
+       sections: [
+         { title: "Warm-up", items: WARMUP },
+         { title: "Pull", items: ["pullup", "dbRow", "cableRow", "facePull"], note: "Rest 90 sec after pull-ups, 60 sec after the rest." },
+         { title: "Core", items: "CORE" },
        ] },
 };
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
