@@ -1416,8 +1416,15 @@ function renderSyncBox() {
     '<p style="margin:0 0 4px"><strong>Sync is on.</strong> ' + esc(line) + "</p>" +
     (syncMsg ? '<p class="note" style="margin:0 0 4px;color:var(--danger)">' + esc(syncMsg) + "</p>" : "") +
     '<div class="row"><button class="btn small" id="syncNowBtn">Sync now</button>' +
-    '<button class="btn ghost small" id="syncOff">Turn off on this device</button></div>';
+    '<button class="btn ghost small" id="syncShowCode">Show sync code</button>' +
+    '<button class="btn ghost small" id="syncOff">Turn off on this device</button></div>' +
+    '<p class="note hidden" id="syncCodeLine" style="margin:10px 0 0">Enter this on your other devices: ' +
+      '<strong style="color:var(--text);user-select:all;word-break:break-all">' + esc(syncCode) + "</strong></p>";
   document.getElementById("syncNowBtn").onclick = () => syncNow();
+  document.getElementById("syncShowCode").onclick = e => {
+    const shown = document.getElementById("syncCodeLine").classList.toggle("hidden") === false;
+    e.target.textContent = shown ? "Hide sync code" : "Show sync code";
+  };
   document.getElementById("syncOff").onclick = () => {
     if (!confirm("Turn off sync on this device? Your log stays on this device and on the server.")) return;
     syncCode = ""; syncAt = 0; lsDel(SYNC_KEY); lsDel(SYNC_AT_KEY);
