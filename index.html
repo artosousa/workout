@@ -117,6 +117,20 @@
     font-size: .78rem; text-transform: uppercase; letter-spacing: .06em;
     color: var(--muted); margin: 22px 0 8px;
   }
+  .sec-head {
+    width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer;
+    background: none; border: 1px solid transparent; border-radius: 12px; padding: 0; margin: 22px 0 8px;
+    font: inherit; color: var(--muted);
+  }
+  .sec-title { flex: 1; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .sec-count { font-size: .75rem; font-weight: 600; background: var(--tag); border-radius: 999px; padding: 1px 9px; }
+  .chev { font-size: .85rem; transition: transform .2s; }
+  .sec.collapsed .chev { transform: rotate(-90deg); }
+  .sec.collapsed .sec-body { display: none; }
+  .sec.collapsed .sec-head { background: var(--card); border-color: var(--line); padding: 12px 14px; margin-bottom: 0; }
+  .sec.complete .sec-title { color: var(--done); }
+  .sec.complete .sec-count { background: var(--done); color: #fff; }
+  .sec.collapsed.complete .sec-head { background: var(--done-soft); border-color: var(--done); }
   .note { color: var(--muted); font-size: .88rem; margin: -4px 0 10px; }
 
   .ex { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
@@ -342,9 +356,9 @@
 // sets: number of sets to track (0/absent = checkbox only). unit: what the reps field means.
 const EX = {
   // Warm-up & mobility
-  cardio: { name: "Easy bike", dose: "2 min easy",
-    steps: ["Easy pace. Just get warm and breathing a little harder."] },
-  jumpRope: { name: "Jump rope", dose: "4 min: 30 sec on, 15 sec off", search: "jump rope warm up beginner",
+  cardio: { name: "Bike", dose: "5 min, easy to moderate",
+    steps: ["First 2 minutes easy.", "Then pick up the pace until you're warm and breathing a little harder, but can still talk."] },
+  jumpRope: { name: "Jump rope", dose: "5 min: 30 sec on, 15 sec off", search: "jump rope warm up beginner",
     steps: ["First minute: easy two-foot bounces.", "Then rounds of 30 sec faster (alternate feet, high knees, side to side) and 15 sec rest.", "Stay on the balls of your feet with small, quiet hops."],
     why: "Warms up your calves and ankles and gets your feet quick, like on skates." },
   legSwings: { name: "Leg swings", dose: "10 each way, per leg",
@@ -647,8 +661,9 @@ const CORE = {
 
 // Warm-up choices for gym days. The picker remembers your last choice on this device.
 const WARMUPS = {
-  bike: { label: "Bike", items: ["cardio", "legSwings", "hipCircles", "lungeTwist", "ankleRolls"] },
-  rope: { label: "Jump rope", items: ["ankleRolls", "jumpRope", "legSwings", "hipCircles", "lungeTwist"] },
+  bike: { label: "Bike", items: ["cardio"] },
+  rope: { label: "Jump rope", items: ["jumpRope"] },
+  circuit: { label: "Circuit", items: ["legSwings", "hipCircles", "lungeTwist", "ankleRolls"] },
 };
 const WARMUP = "WARMUP";
 const WARMUP_KEY = "workoutWarmup.v1";
@@ -813,6 +828,14 @@ function renderDays() {
   }
 }
 
+// Open/closed state of each section you tapped (key: date|workout|section). Untouched sections
+// start open, or closed if already complete.
+const secState = {};
+function setSecOpen(s, open) {
+  s.classList.toggle("collapsed", !open);
+  s.querySelector(".sec-head").setAttribute("aria-expanded", open);
+}
+
 function renderWorkout() {
   renderDays();
   const plan = PLAN[selectedDay];
@@ -837,40 +860,68 @@ function renderWorkout() {
   const updateBar = () => {
     const n = main.querySelectorAll(".ex.done").length;
     document.getElementById("bar").style.width = (total ? (n / total) * 100 : 0) + "%";
+    // Section accordions: count, green when complete, auto-collapse the moment the last item is checked.
+    main.querySelectorAll("section.sec").forEach(s => {
+      const all = s.querySelectorAll(".ex").length, done = s.querySelectorAll(".ex.done").length;
+      const complete = all > 0 && done === all;
+      s.querySelector(".sec-count").textContent = complete ? "✓ Done" : done + "/" + all;
+      s.classList.toggle("complete", complete);
+      const was = s.dataset.complete;
+      if (was == null) setSecOpen(s, secState[s.dataset.key] != null ? secState[s.dataset.key] : !complete);
+      else if (complete && was === "0") {
+        secState[s.dataset.key] = false;
+        setTimeout(() => setSecOpen(s, false), 350);
+      }
+      s.dataset.complete = complete ? "1" : "0";
+    });
   };
 
   // Warm-up choice: whatever was already logged for this day wins, else the last one picked.
   let warm = (() => { try { return localStorage.getItem(WARMUP_KEY); } catch (e) { return null; } })();
-  if (existing && existing.items.jumpRope) warm = "rope";
-  else if (existing && existing.items.cardio) warm = "bike";
+  const loggedWarm = existing && Object.keys(WARMUPS).find(k => WARMUPS[k].items.some(id => itemHasData(existing.items[id])));
+  if (loggedWarm) warm = loggedWarm;
   if (!WARMUPS[warm]) warm = "bike";
 
-  plan.sections.forEach(sec => {
+  plan.sections.forEach((sec, si) => {
     const isCore = sec.items === "CORE";
     const isWarm = sec.items === WARMUP;
     const items = isCore ? CORE[coreNum] : isWarm ? WARMUPS[warm].items : sec.items;
     const s = document.createElement("section");
-    let html = "<h3>" + (isCore ? "Core circuit " + coreNum + ": 3 rounds" : esc(sec.title)) + "</h3>";
+    s.className = "sec";
+    s.dataset.key = logDate + "|" + wid + "|" + si;
+    let html = "";
     if (isWarm) html += '<div class="seg" role="group" aria-label="Choose warm-up">' +
       Object.entries(WARMUPS).map(([k, w]) =>
         '<button data-w="' + k + '" aria-pressed="' + (k === warm) + '"' + (k === warm ? ' class="active"' : "") + ">" + esc(w.label) + "</button>").join("") +
       "</div>";
     if (isCore) html += '<p class="note">Do all 4 back to back, rest 30–45 sec, repeat. Each set below is one round. Switches to circuit ' + (coreNum === 1 ? 2 : 1) + " next week.</p>";
     if (sec.note) html += '<p class="note">' + esc(sec.note) + "</p>";
-    s.innerHTML = html;
+    s.innerHTML =
+      '<button class="sec-head" aria-expanded="true"><span class="sec-title">' +
+        (isCore ? "Core circuit " + coreNum + ": 3 rounds" : esc(sec.title)) +
+      '</span><span class="sec-count"></span><span class="chev" aria-hidden="true">▾</span></button>' +
+      '<div class="sec-body">' + html + "</div>";
+    s.querySelector(".sec-head").onclick = () => {
+      const open = s.classList.contains("collapsed");
+      secState[s.dataset.key] = open;
+      setSecOpen(s, open);
+    };
     s.querySelectorAll(".seg button").forEach(b => {
       b.onclick = () => {
         try { localStorage.setItem(WARMUP_KEY, b.dataset.w); } catch (e) {}
-        // Drop the other warm-up's cardio item from today's log so the switch sticks.
+        // Drop the other warm-ups' items from today's log so the switch sticks.
         const w = getLog(logDate, wid, false);
         if (w) {
-          const other = b.dataset.w === "rope" ? "cardio" : "jumpRope";
-          if (w.items[other]) { delete w.items[other]; commit(logDate, wid); }
+          let changed = false;
+          Object.keys(WARMUPS).filter(k => k !== b.dataset.w).forEach(k =>
+            WARMUPS[k].items.forEach(id => { if (w.items[id]) { delete w.items[id]; changed = true; } }));
+          if (changed) commit(logDate, wid);
         }
         renderWorkout();
       };
     });
-    items.forEach(base => { total++; s.appendChild(exCard(pickEx(base, existing), wid, existing, updateBar, base)); });
+    const body = s.querySelector(".sec-body");
+    items.forEach(base => { total++; body.appendChild(exCard(pickEx(base, existing), wid, existing, updateBar, base)); });
     main.appendChild(s);
   });
 
